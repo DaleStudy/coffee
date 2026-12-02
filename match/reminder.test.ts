@@ -85,6 +85,21 @@ describe("sendReminders", () => {
 		expect(sent).toHaveLength(0);
 	});
 
+	test("메시지가 하나도 조회되지 않는 쓰레드에는 보내지 않는다", async () => {
+		// 봇에 메시지 기록 보기 권한이 없을 때의 응답
+		const sent = mockDiscord({ "thread-1": [] });
+		const record: MatchRecord = {
+			date: "2026-12-07",
+			pairs: [["1", "2"]],
+			threads: ["thread-1"],
+		};
+
+		const count = await sendReminders(TEST_BOT_TOKEN, record);
+
+		expect(count).toBe(0);
+		expect(sent).toHaveLength(0);
+	});
+
 	test("쓰레드를 만들지 못한 조는 건너뛰고 조원 순서를 맞춘다", async () => {
 		const sent = mockDiscord({ "thread-2": [BOT_MESSAGE] });
 		const record: MatchRecord = {

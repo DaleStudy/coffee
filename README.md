@@ -90,7 +90,7 @@ Discord Developer Portal에서 토큰을 재발급하면 아래 **3곳 모두** 
 2. **SERVER MEMBERS INTENT** 활성화 (필수)
 3. OAuth2 > URL Generator에서 권한 설정:
    - Scopes: `bot`, `applications.commands`
-   - Bot Permissions: `Read Messages/View Channels`, `Send Messages`, `Send Messages in Threads`, `Create Public Threads`, `Manage Roles`
+   - Bot Permissions: `Read Messages/View Channels`, `Read Message History`, `Send Messages`, `Send Messages in Threads`, `Create Public Threads`, `Manage Roles`
 4. 생성된 URL로 서버에 봇 초대
 5. **중요**: 서버 설정 > 역할에서 봇 역할이 커피챗 Role보다 **위에** 위치해야 합니다
 

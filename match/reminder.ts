@@ -27,7 +27,13 @@ async function isSilent(
 		throw new Error(`메시지 조회 실패: ${res.status} ${await res.text()}`);
 	}
 	const messages = (await res.json()) as ThreadMessage[];
-	return messages.length <= 1 && messages.every((m) => m.author.bot);
+	// 봇에 메시지 기록 보기 권한이 없으면 Discord는 오류 대신 빈 목록을 준다
+	if (messages.length === 0) {
+		throw new Error(
+			"메시지가 하나도 조회되지 않았습니다. 봇의 Read Message History 권한을 확인하세요.",
+		);
+	}
+	return messages.length === 1 && messages[0].author.bot === true;
 }
 
 /**
