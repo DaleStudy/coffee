@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { shouldRunToday } from "./schedule.ts";
+import { isReminderDue, shouldRunToday } from "./schedule.ts";
 
 describe("shouldRunToday", () => {
 	const today = new Date("2026-04-06T00:00:00Z");
@@ -46,5 +46,24 @@ describe("shouldRunToday", () => {
 		expect(shouldRunToday("monthly", today, new Date("2026-03-10"))).toBe(
 			false,
 		);
+	});
+});
+
+describe("isReminderDue", () => {
+	// 월요일 매칭 뒤의 목요일 실행
+	const thursday = new Date("2026-04-09T00:05:00Z");
+
+	test("매칭 후 3일 이상 지나면 리마인드한다", () => {
+		// 월요일 매칭 (3일 전)
+		expect(isReminderDue(new Date("2026-04-06"), thursday)).toBe(true);
+		// 지난주 월요일 매칭 (10일 전)
+		expect(isReminderDue(new Date("2026-03-30"), thursday)).toBe(true);
+	});
+
+	test("매칭 후 3일이 안 됐으면 기다린다", () => {
+		// 화요일 수동 매칭 (2일 전)
+		expect(isReminderDue(new Date("2026-04-07"), thursday)).toBe(false);
+		// 같은 날 매칭
+		expect(isReminderDue(new Date("2026-04-09"), thursday)).toBe(false);
 	});
 });

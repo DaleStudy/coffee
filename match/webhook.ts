@@ -1,6 +1,7 @@
 import type { Participant } from "./types.ts";
 
-const DISCORD_API_BASE = "https://discord.com/api/v10";
+export const DISCORD_API_BASE = "https://discord.com/api/v10";
+export const SCHEDULER_URL = "https://schedule.dalestudy.com";
 const THREAD_NAME_MAX_LENGTH = 100;
 const GUILD_FORUM_CHANNEL_TYPE = 15;
 
@@ -16,7 +17,7 @@ function buildThreadName(displayName: string, groupIndex: number): string {
 
 function buildMessageContent(group: Participant[]): string {
 	const mentions = group.map((p) => `<@${p.id}>`).join(" ");
-	return `${mentions}\n반가워요! 편하게 시간 맞춰서 커피챗 해보세요 ☕\n가능한 시간은 스케줄러로 맞추면 편해요: https://schedule.dalestudy.com\n시간이 정해지면 디스코드에 이벤트를 만들어 주세요!`;
+	return `${mentions}\n반가워요! 편하게 시간 맞춰서 커피챗 해보세요 ☕\n가능한 시간은 스케줄러로 맞추면 편해요: ${SCHEDULER_URL}\n시간이 정해지면 디스코드에 이벤트를 만들어 주세요!`;
 }
 
 async function isForumChannel(

@@ -1,0 +1,40 @@
+name: Coffee Chat Reminder
+
+on:
+  schedule:
+    # 매주 목요일 UTC 00:00 (KST 09:00), 월요일 매칭의 3일 뒤
+    - cron: "0 0 * * 4"
+  workflow_dispatch:
+    inputs:
+      role:
+        description: "리마인드할 역할 (비워두면 전체 실행)"
+        required: false
+        type: choice
+        options:
+          - ""
+          - coffee
+          - coffee-ui
+          - coffee-ai
+          - coffee-test
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Send reminders
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && 'true' || '' }}
+          MATCH_ROLE: ${{ inputs.role }}
+        run: bun run remind

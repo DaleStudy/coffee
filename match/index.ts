@@ -1,11 +1,8 @@
-import rolesConfig from "../data/roles.json";
 import { getParticipants } from "./discord.ts";
 import { createMatches, loadHistory, saveHistory } from "./matcher.ts";
+import { selectRoles } from "./roles.ts";
 import { shouldRunToday } from "./schedule.ts";
-import type { RoleConfig } from "./types.ts";
 import { createGroupThreads } from "./webhook.ts";
-
-const roles = rolesConfig as RoleConfig[];
 
 function getEnvOrThrow(key: string): string {
 	const value = process.env[key];
@@ -29,15 +26,7 @@ async function main() {
 		console.log("⚡ 수동 실행: 스케줄 체크를 건너뜁니다.\n");
 	}
 
-	const targetRoles = matchRole
-		? roles.filter((r) => r.name === matchRole)
-		: roles;
-
-	if (matchRole && targetRoles.length === 0) {
-		throw new Error(
-			`역할 "${matchRole}"을(를) 찾을 수 없습니다. 사용 가능한 역할: ${roles.map((r) => r.name).join(", ")}`,
-		);
-	}
+	const targetRoles = selectRoles(matchRole);
 
 	if (matchRole) {
 		console.log(`🎯 "${matchRole}" 역할만 매칭합니다.\n`);
