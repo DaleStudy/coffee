@@ -12,6 +12,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # 매칭 실행 (로컬 테스트)
 bun run match
 
+# 리마인드 실행 (로컬 테스트)
+bun run remind
+
 # 테스트 실행
 bun test
 
@@ -60,10 +63,13 @@ coffee/
 │       └── discord-api.ts  ← Discord REST API 호출
 ├── match/                  ← 매칭 로직 (GitHub Actions에서 Bun으로 실행)
 │   ├── index.ts            ← 엔트리포인트: bun run match
+│   ├── remind.ts           ← 엔트리포인트: bun run remind
+│   ├── roles.ts            ← 처리할 역할 선택
 │   ├── matcher.ts          ← 매칭 알고리즘
 │   ├── schedule.ts         ← 스케줄 체크
 │   ├── discord.ts          ← Discord API 멤버 조회
 │   ├── webhook.ts          ← 매칭 결과 발표
+│   ├── reminder.ts         ← 대화가 없는 조에 리마인드
 │   └── types.ts
 ├── data/                   ← 공유 데이터 + 타입
 │   ├── roles.json          ← 역할 설정
@@ -86,6 +92,12 @@ coffee/
 5. **Discord 발표** (`webhook.ts`) - Bot API로 매칭 결과 채널에 조별 쓰레드 생성
 6. **이력 저장** (`matcher.ts`) - 새로운 매칭과 조별 쓰레드 ID를 history.json에 추가
 
+### 리마인드 실행 흐름 (match/remind.ts)
+
+1. **매칭 이력 로드** (`matcher.ts`) - 역할별 마지막 회차와 조별 쓰레드 ID 로드
+2. **날짜 체크** (`schedule.ts`) - 매칭 후 3일이 지났는지 판단 (수동 트리거 시 건너뜀)
+3. **리마인드 전송** (`reminder.ts`) - 봇의 첫 안내 말고는 메시지가 없는 쓰레드에만 한 번 전송
+
 ### 슬래시 명령어 처리 흐름 (src/pages/api/discord.ts)
 
 1. **서명 검증** (`verify.ts`) - Discord 요청의 Ed25519 서명 검증
@@ -106,6 +118,10 @@ coffee/
 - `DISCORD_BOT_TOKEN` - Discord Bot 토큰 (Secret)
 - `DISCORD_SERVER_ID` - 디스코드 서버 ID (Variable)
 
+**리마인드 (GitHub Actions)**:
+
+- `DISCORD_BOT_TOKEN` - Discord Bot 토큰 (Secret)
+
 **Worker (Cloudflare)**:
 
 - `DISCORD_PUBLIC_KEY` - 서명 검증용 공개키 (wrangler.jsonc var)
@@ -117,6 +133,7 @@ coffee/
 
 - **웹사이트 + Worker**: GitHub Actions (`deploy.yml`, main push 시 배포). PR 미리보기는 `preview.yml`이 Workers Previews로 띄우고 PR이 닫히면 지운다 (설정은 `wrangler.jsonc`의 `previews`)
 - **매칭 실행**: GitHub Actions (`match.yml`, 매주 월요일 cron)
+- **리마인드 실행**: GitHub Actions (`remind.yml`, 매주 목요일 cron)
 - **CI**: GitHub Actions (`ci.yml`, lint + test)
 
 배포 URL: `https://coffee.dalestudy.com`

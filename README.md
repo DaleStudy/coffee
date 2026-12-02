@@ -37,6 +37,14 @@ bun install
 | `DRY_RUN`           | `true`로 설정 시 매칭 결과만 콘솔에 출력 (이력 저장/쓰레드 생성 스킵) | No   |
 | `MATCH_ROLE`        | 특정 역할만 매칭 (예: `coffee`)                                       | No   |
 
+### 리마인드 실행 (`bun run remind`)
+
+| 환경변수            | 설명                                                 | 필수 |
+| ------------------- | ---------------------------------------------------- | ---- |
+| `DISCORD_BOT_TOKEN` | Discord Bot 토큰 (쓰레드 메시지 조회 및 전송에 사용) | Yes  |
+| `FORCE_RUN`         | `true`로 설정 시 매칭 후 3일이 안 지났어도 실행      | No   |
+| `MATCH_ROLE`        | 특정 역할만 리마인드 (예: `coffee`)                  | No   |
+
 ### Worker (Cloudflare)
 
 | 환경변수                 | 설명                               | 설정 위치         |
@@ -82,7 +90,7 @@ Discord Developer Portal에서 토큰을 재발급하면 아래 **3곳 모두** 
 2. **SERVER MEMBERS INTENT** 활성화 (필수)
 3. OAuth2 > URL Generator에서 권한 설정:
    - Scopes: `bot`, `applications.commands`
-   - Bot Permissions: `Read Messages/View Channels`, `Send Messages`, `Send Messages in Threads`, `Create Public Threads`, `Manage Roles`
+   - Bot Permissions: `Read Messages/View Channels`, `Read Message History`, `Send Messages`, `Send Messages in Threads`, `Create Public Threads`, `Manage Roles`
 4. 생성된 URL로 서버에 봇 초대
 5. **중요**: 서버 설정 > 역할에서 봇 역할이 커피챗 Role보다 **위에** 위치해야 합니다
 
@@ -122,6 +130,7 @@ bun run match
 - **스케줄**: 매주 월요일 UTC 00:00 (KST 09:00)
 - **격주 실행**: 짝수 주차에만 실행
 - 수동 실행 시에는 주차 상관없이 실행
+- **리마인드**: 매주 목요일 UTC 00:00 (KST 09:00)에 `remind.yml`이 실행. 매칭 후 3일이 지나도록 봇의 첫 안내 말고는 메시지가 없는 조별 쓰레드에 한 번 리마인드 전송
 
 ### 수동 실행
 

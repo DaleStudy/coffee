@@ -9,6 +9,7 @@
 		"preview": "astro preview",
 		"check": "astro check",
 		"match": "bun run match/index.ts",
+		"remind": "bun run match/remind.ts",
 		"test": "bun test",
 		"lint": "biome check .",
 		"format": "biome format --write .",
