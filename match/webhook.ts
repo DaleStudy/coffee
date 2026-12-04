@@ -104,6 +104,7 @@ export async function createGroupThreads(
 		}
 	}
 
-	console.log("Discord에 조별 쓰레드 생성 완료");
+	const created = threadIds.filter((id) => id !== null).length;
+	console.log(`Discord에 조별 쓰레드 ${created}/${groups.length}개 생성`);
 	return threadIds;
 }
