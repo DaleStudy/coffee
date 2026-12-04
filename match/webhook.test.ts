@@ -172,6 +172,39 @@ describe("createGroupThreads", () => {
 			expect(threadIds).toEqual([null, "thread-ok"]);
 		});
 
+		test("초기 메시지 전송이 실패한 조는 발표하지 못한 것으로 본다", async () => {
+			globalThis.fetch = mock(
+				async (url: string | URL | Request, _options: RequestInit) => {
+					const urlStr = url.toString();
+					const channelRes = checkChannelType(urlStr);
+					if (channelRes) return channelRes;
+
+					if (urlStr.endsWith("/threads")) {
+						return new Response(JSON.stringify({ id: "thread-1" }), {
+							status: 200,
+						});
+					}
+					return new Response(null, { status: 403 });
+				},
+			) as unknown as typeof fetch;
+
+			const groups: Participant[][] = [
+				[
+					{ id: "1", username: "A" },
+					{ id: "2", username: "B" },
+				],
+			];
+
+			const threadIds = await createGroupThreads(
+				TEST_CHANNEL_ID,
+				TEST_BOT_TOKEN,
+				groups,
+				"커피챗",
+			);
+
+			expect(threadIds).toEqual([null]);
+		});
+
 		test("초기 메시지에 모든 멤버가 멘션된다", async () => {
 			let capturedMessageBody: string | undefined;
 

@@ -91,6 +91,7 @@ coffee/
 4. **매칭 생성** (`matcher.ts`) - Fisher-Yates 셔플 + 중복 방지 알고리즘
 5. **Discord 발표** (`webhook.ts`) - Bot API로 매칭 결과 채널에 조별 쓰레드 생성
 6. **이력 저장** (`matcher.ts`) - 새로운 매칭과 조별 쓰레드 ID를 history.json에 추가
+7. **발표 실패 알림** - 발표하지 못한 조가 있으면 이력을 모두 저장한 뒤 실패로 끝낸다. `match.yml`은 이력을 반영한 채로 실패하고, GitHub이 워크플로 실패를 알린다
 
 ### 리마인드 실행 흐름 (match/remind.ts)
 

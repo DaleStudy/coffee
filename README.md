@@ -150,6 +150,7 @@ gh workflow run match.yml
 4. Discord Bot API로 결과 발표
 5. `history.json`에 새 매칭과 조별 쓰레드 ID 저장
 6. 자동 PR 생성 (`chore/update-match-history-YYYY-MM-DD`)
+7. 발표하지 못한 조가 있으면 실행을 실패로 종료 (이력은 그대로 반영되고, 워크플로 실패 알림이 감)
 
 ## 매칭 알고리즘
 

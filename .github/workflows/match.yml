@@ -34,6 +34,7 @@ jobs:
         run: bun install
 
       - name: Run matching
+        id: match
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_SERVER_ID: ${{ vars.DISCORD_SERVER_ID }}
@@ -41,10 +42,13 @@ jobs:
           MATCH_ROLE: ${{ inputs.role }}
         run: bun run match
 
+      # 발표하지 못한 조가 있어 매칭 단계가 실패해도, 저장된 이력은 main에 반영한다
       - name: Format generated files
+        if: ${{ !cancelled() && steps.match.conclusion != 'skipped' }}
         run: bun run format
 
       - name: Create and merge Pull Request
+        if: ${{ !cancelled() && steps.match.conclusion != 'skipped' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

@@ -78,20 +78,33 @@ export async function createGroupThreads(
 			}
 
 			const thread = (await threadResponse.json()) as { id: string };
-			threadIds[i] = thread.id;
 
 			if (!forum) {
-				await fetch(`${DISCORD_API_BASE}/channels/${thread.id}/messages`, {
-					method: "POST",
-					headers,
-					body: JSON.stringify({ content }),
-				});
+				const messageResponse = await fetch(
+					`${DISCORD_API_BASE}/channels/${thread.id}/messages`,
+					{
+						method: "POST",
+						headers,
+						body: JSON.stringify({ content }),
+					},
+				);
+
+				if (!messageResponse.ok) {
+					const body = await messageResponse.text();
+					console.error(
+						`초기 메시지 전송 실패: ${messageResponse.status} ${body}`,
+					);
+					continue;
+				}
 			}
+
+			threadIds[i] = thread.id;
 		} catch (error) {
 			console.error("쓰레드 생성 중 오류 발생:", error);
 		}
 	}
 
-	console.log("Discord에 조별 쓰레드 생성 완료");
+	const created = threadIds.filter((id) => id !== null).length;
+	console.log(`Discord에 조별 쓰레드 ${created}/${groups.length}개 생성`);
 	return threadIds;
 }

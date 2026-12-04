@@ -27,6 +27,7 @@ async function main() {
 	}
 
 	const targetRoles = selectRoles(matchRole);
+	const unannounced: string[] = [];
 
 	if (matchRole) {
 		console.log(`🎯 "${matchRole}" 역할만 매칭합니다.\n`);
@@ -93,9 +94,27 @@ async function main() {
 
 			// 5. 매칭 이력 저장 (조별 쓰레드 ID 포함)
 			await saveHistory(role.name, history, groups, threads);
+
+			const failed = threads.flatMap((threadId, i) =>
+				threadId ? [] : [`${role.displayName} ${i + 1}조`],
+			);
+			if (failed.length > 0) {
+				console.error(
+					`${role.displayName}: ❌ ${failed.length}개 조의 매칭 결과를 발표하지 못했습니다.`,
+				);
+				unannounced.push(...failed);
+				continue;
+			}
 		}
 
 		console.log(`${role.displayName}: ✅ 매칭 완료!`);
+	}
+
+	// 이력은 모두 저장한 뒤에 실패로 끝내서, 워크플로 실패 알림으로 운영자가 알게 한다
+	if (unannounced.length > 0) {
+		throw new Error(
+			`매칭 결과를 발표하지 못한 조가 있습니다: ${unannounced.join(", ")}`,
+		);
 	}
 
 	console.log("\n✅ 모든 역할의 커피챗 매칭이 완료되었습니다!");
