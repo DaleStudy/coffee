@@ -1,0 +1,147 @@
+{
+	"version": "6",
+	"dialect": "sqlite",
+	"id": "fd19b224-c214-47e9-9a72-019341adfef7",
+	"prevId": "00000000-0000-0000-0000-000000000000",
+	"tables": {
+		"group_members": {
+			"name": "group_members",
+			"columns": {
+				"round_id": {
+					"name": "round_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"group_position": {
+					"name": "group_position",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"group_members_round_id_group_position_groups_round_id_position_fk": {
+					"name": "group_members_round_id_group_position_groups_round_id_position_fk",
+					"tableFrom": "group_members",
+					"tableTo": "groups",
+					"columnsFrom": ["round_id", "group_position"],
+					"columnsTo": ["round_id", "position"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"group_members_round_id_group_position_user_id_pk": {
+					"columns": ["round_id", "group_position", "user_id"],
+					"name": "group_members_round_id_group_position_user_id_pk"
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		},
+		"groups": {
+			"name": "groups",
+			"columns": {
+				"round_id": {
+					"name": "round_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"position": {
+					"name": "position",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"thread_id": {
+					"name": "thread_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"groups_round_id_rounds_id_fk": {
+					"name": "groups_round_id_rounds_id_fk",
+					"tableFrom": "groups",
+					"tableTo": "rounds",
+					"columnsFrom": ["round_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"groups_round_id_position_pk": {
+					"columns": ["round_id", "position"],
+					"name": "groups_round_id_position_pk"
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		},
+		"rounds": {
+			"name": "rounds",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"role": {
+					"name": "role",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"matched_at": {
+					"name": "matched_at",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"rounds_role_matched_at_idx": {
+					"name": "rounds_role_matched_at_idx",
+					"columns": ["role", "matched_at"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		}
+	},
+	"views": {},
+	"enums": {},
+	"_meta": {
+		"schemas": {},
+		"tables": {},
+		"columns": {}
+	},
+	"internal": {
+		"indexes": {}
+	}
+}

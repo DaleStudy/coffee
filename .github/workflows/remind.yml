@@ -20,21 +20,19 @@ on:
 jobs:
   remind:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    permissions: {}
 
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
+      # 리마인드는 Worker가 보낸다. 여기서는 때맞춰 부르기만 한다
       - name: Send reminders
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-          FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && 'true' || '' }}
-          MATCH_ROLE: ${{ inputs.role }}
-        run: bun run remind
+          ROLE: ${{ inputs.role }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          status=$(curl --silent --show-error --max-time 300 \
+            --output response.json --write-out '%{http_code}' \
+            --request POST --header "Authorization: Bearer $DISCORD_BOT_TOKEN" \
+            "https://coffee.dalestudy.com/api/remind?role=$ROLE&force=$FORCE")
+          jq -r '(.log // [])[], (.error // empty)' response.json || cat response.json
+          test "$status" = 200

@@ -20,47 +20,20 @@ on:
 jobs:
   match:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
+    permissions: {}
 
     steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Install dependencies
-        run: bun install
-
+      # 매칭은 Worker가 하고 기록도 Worker가 D1에 남긴다. 여기서는 때맞춰 부르기만 한다.
+      # 발표하지 못한 조가 있으면 Worker가 실패로 답해서 이 실행도 실패로 끝나고, GitHub이 알린다
       - name: Run matching
-        id: match
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-          DISCORD_SERVER_ID: ${{ vars.DISCORD_SERVER_ID }}
-          FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && 'true' || '' }}
-          MATCH_ROLE: ${{ inputs.role }}
-        run: bun run match
-
-      # 발표하지 못한 조가 있어 매칭 단계가 실패해도, 저장된 이력은 main에 반영한다
-      - name: Format generated files
-        if: ${{ !cancelled() && steps.match.conclusion != 'skipped' }}
-        run: bun run format
-
-      - name: Create and merge Pull Request
-        if: ${{ !cancelled() && steps.match.conclusion != 'skipped' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ROLE: ${{ inputs.role }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          BRANCH_NAME="chore/update-match-history-$(date +%Y-%m-%d)-${{ github.run_id }}"
-          git checkout -b "$BRANCH_NAME"
-          git add data/
-          git diff --staged --quiet && exit 0
-          git commit -m "chore: update match history"
-          git push -u origin "$BRANCH_NAME"
-          PR_URL=$(gh pr create --fill --body "자동 생성된 커피챗 매칭 히스토리 업데이트입니다.")
-          # 다음 매칭 cron 전에 history가 main에 반영되도록 즉시 머지한다.
-          # 머지가 지연되면 stale history로 인해 재매칭/동일매칭이 발생한다.
-          gh pr merge "$PR_URL" --squash --delete-branch
+          status=$(curl --silent --show-error --max-time 300 \
+            --output response.json --write-out '%{http_code}' \
+            --request POST --header "Authorization: Bearer $DISCORD_BOT_TOKEN" \
+            "https://coffee.dalestudy.com/api/match?role=$ROLE&force=$FORCE")
+          jq -r '(.log // [])[], (.error // empty)' response.json || cat response.json
+          test "$status" = 200

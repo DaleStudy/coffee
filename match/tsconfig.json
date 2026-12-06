@@ -11,5 +11,5 @@
 		"resolveJsonModule": true,
 		"allowImportingTsExtensions": true
 	},
-	"include": ["./**/*"]
+	"include": ["./**/*", "../worker-configuration.d.ts"]
 }
