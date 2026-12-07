@@ -8,25 +8,27 @@
 		"build": "astro build",
 		"preview": "astro preview",
 		"check": "astro check",
-		"match": "bun run match/index.ts",
-		"remind": "bun run match/remind.ts",
 		"test": "bun test",
 		"lint": "biome check .",
 		"format": "biome format --write .",
 		"typecheck": "wrangler types && astro check && tsc --project match/tsconfig.json --noEmit",
 		"deploy": "bun run build && wrangler deploy",
-		"register-commands": "bun run scripts/register-commands.ts"
+		"register-commands": "bun run scripts/register-commands.ts",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate:local": "wrangler d1 migrations apply coffee --local",
+		"db:migrate:remote": "wrangler d1 migrations apply coffee --remote"
 	},
 	"dependencies": {
-		"astro": "^7.3.8",
 		"@astrojs/cloudflare": "^14.3.4",
-		"discord.js": "^14.27.0",
-		"discord-api-types": "^0.38.56"
+		"astro": "^7.3.8",
+		"discord-api-types": "^0.38.56",
+		"drizzle-orm": "^0.45.4"
 	},
 	"devDependencies": {
 		"@astrojs/check": "^0.9.10",
 		"@biomejs/biome": "^2.5.15",
 		"@types/bun": "^1.4.2",
+		"drizzle-kit": "^0.31.11",
 		"typescript": "^6",
 		"wrangler": "^4.149.0"
 	}

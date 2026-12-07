@@ -27,23 +27,15 @@ bun install
 
 ## 환경변수 설정
 
-### 매칭 실행 (`bun run match`)
+### 매칭과 리마인드 (`/api/match`, `/api/remind`)
 
-| 환경변수            | 설명                                                                  | 필수 |
-| ------------------- | --------------------------------------------------------------------- | ---- |
-| `DISCORD_BOT_TOKEN` | Discord Bot 토큰 (서버 멤버 조회 및 쓰레드 생성에 사용)               | Yes  |
-| `DISCORD_SERVER_ID` | Discord 서버(Guild) ID                                                | Yes  |
-| `FORCE_RUN`         | `true`로 설정 시 스케줄 무시하고 즉시 실행                            | No   |
-| `DRY_RUN`           | `true`로 설정 시 매칭 결과만 콘솔에 출력 (이력 저장/쓰레드 생성 스킵) | No   |
-| `MATCH_ROLE`        | 특정 역할만 매칭 (예: `coffee`)                                       | No   |
+매칭과 리마인드는 Worker가 실행하고, 기록은 D1에 남깁니다. `Authorization: Bearer <봇 토큰>` 헤더를 붙여 `POST`로 부릅니다.
 
-### 리마인드 실행 (`bun run remind`)
-
-| 환경변수            | 설명                                                 | 필수 |
-| ------------------- | ---------------------------------------------------- | ---- |
-| `DISCORD_BOT_TOKEN` | Discord Bot 토큰 (쓰레드 메시지 조회 및 전송에 사용) | Yes  |
-| `FORCE_RUN`         | `true`로 설정 시 매칭 후 3일이 안 지났어도 실행      | No   |
-| `MATCH_ROLE`        | 특정 역할만 리마인드 (예: `coffee`)                  | No   |
+| 쿼리           | 설명                                                              |
+| -------------- | ----------------------------------------------------------------- |
+| `role`         | 특정 역할만 처리 (예: `coffee`). 없으면 전체                      |
+| `force=true`   | 매칭 주기나 리마인드 날짜를 확인하지 않고 실행                    |
+| `dry_run=true` | 매칭 결과만 돌려주고 발표와 저장을 하지 않음 (`/api/match`만)     |
 
 ### Worker (Cloudflare)
 
@@ -53,17 +45,18 @@ bun install
 | `DISCORD_APPLICATION_ID` | Discord 앱 ID (슬래시 명령어 등록) | `wrangler.jsonc`  |
 | `DISCORD_SERVER_ID`      | Discord 서버 ID                    | `wrangler.jsonc`  |
 | `DISCORD_BOT_TOKEN`      | Discord Bot 토큰                   | `wrangler secret` |
+| `DB`                     | 매칭 기록을 담는 D1 `coffee`       | `wrangler.jsonc`  |
 
 > 매칭 결과를 발표할 채널 ID와 참여자 Role ID는 `data/roles.json`에서 관리합니다.
+
+> 매칭 기록은 D1 데이터베이스에 저장합니다. 처음 세팅할 때 `bunx wrangler d1 create coffee`로 만들고, 출력된 `database_id`를 `wrangler.jsonc`에 넣은 뒤 `bun run db:migrate:remote`를 실행합니다.
 
 ### GitHub Actions 설정
 
 1. Repository Settings > Secrets and variables > Actions
 2. **Secrets** 탭에서 추가:
-   - `DISCORD_BOT_TOKEN`
+   - `DISCORD_BOT_TOKEN` — Worker 배포에 넣고, 매칭과 리마인드를 부를 때도 씁니다
    - `CLOUDFLARE_API_TOKEN` — Worker 자동 배포용 ([발급 방법](https://dash.cloudflare.com/profile/api-tokens)에서 "Edit Cloudflare Workers" 템플릿 사용)
-3. **Variables** 탭에서 추가:
-   - `DISCORD_SERVER_ID`
 
 ## Discord 봇 설정
 
@@ -113,16 +106,15 @@ Discord Developer Portal에서 토큰을 재발급하면 아래 **3곳 모두** 
 ### 로컬 실행
 
 ```bash
-# 매칭 실행
-DISCORD_BOT_TOKEN="your-token" \
-DISCORD_SERVER_ID="your-server-id" \
-bun run match
+# 로컬 D1에 테이블 만들기 (처음 한 번)
+bun run db:migrate:local
+
+# 개발 서버 실행 (.dev.vars 의 DISCORD_BOT_TOKEN 을 씁니다)
+bun run dev
 
 # Dry-run (Discord에 영향 없이 매칭 결과만 확인)
-DRY_RUN=true \
-DISCORD_BOT_TOKEN="your-token" \
-DISCORD_SERVER_ID="your-server-id" \
-bun run match
+curl -X POST -H "Authorization: Bearer $DISCORD_BOT_TOKEN" \
+  "http://localhost:4321/api/match?dry_run=true"
 ```
 
 ### GitHub Actions 자동 실행
@@ -130,6 +122,7 @@ bun run match
 - **스케줄**: 매주 월요일 UTC 00:00 (KST 09:00)
 - **격주 실행**: 짝수 주차에만 실행
 - 수동 실행 시에는 주차 상관없이 실행
+- 워크플로는 Worker의 `/api/match`, `/api/remind`를 부르기만 하고, 매칭과 기록 저장은 Worker가 합니다
 - **리마인드**: 매주 목요일 UTC 00:00 (KST 09:00)에 `remind.yml`이 실행. 매칭 후 3일이 지나도록 봇의 첫 안내 말고는 메시지가 없는 조별 쓰레드에 한 번 리마인드 전송
 
 ### 수동 실행
@@ -144,13 +137,13 @@ gh workflow run match.yml
 
 ## 실행 흐름
 
-1. Discord API로 Role 기반 참여자 조회
-2. 매칭 이력 로드 (`data/history.json`)
-3. 중복 방지 알고리즘으로 매칭 생성
-4. Discord Bot API로 결과 발표
-5. `history.json`에 새 매칭과 조별 쓰레드 ID 저장
-6. 자동 PR 생성 (`chore/update-match-history-YYYY-MM-DD`)
-7. 발표하지 못한 조가 있으면 실행을 실패로 종료 (이력은 그대로 반영되고, 워크플로 실패 알림이 감)
+1. `match.yml`이 Worker의 `/api/match` 호출
+2. D1에서 매칭 이력 로드
+3. Discord API로 Role 기반 참여자 조회
+4. 중복 방지 알고리즘으로 매칭 생성
+5. Discord Bot API로 결과 발표
+6. D1에 새 회차와 조별 쓰레드 ID 저장
+7. 발표하지 못한 조가 있으면 Worker가 실패로 응답 (회차는 그대로 저장되고, 워크플로가 실패로 끝나 알림이 감)
 
 ## 매칭 알고리즘
 
@@ -252,7 +245,7 @@ B-D 점수: 만남0회(1.0×0.6) + 신규-신규(0.3×0.4) = 0.72
 최근 **4회** 매칭 이력을 확인하여 같은 조합이 반복되지 않도록 합니다.
 
 ```json
-// history.json 예시
+// 매칭 이력 예시
 {
   "matches": [
     {
@@ -297,7 +290,6 @@ B-D 점수: 만남0회(1.0×0.6) + 신규-신규(0.3×0.4) = 0.72
 
 | 현재 제약사항                                          | 개선 방향                         |
 | ------------------------------------------------------ | --------------------------------- |
-| JSON 파일 기반 저장 (동시성 제어 없음, 스케일링 한계)  | PostgreSQL/MongoDB로 마이그레이션 |
 | GitHub Actions 실행 (매칭 주기 변경 시 코드 수정 필요) | 설정 관리 시스템                  |
 
 ## 개발

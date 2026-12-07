@@ -4,16 +4,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-디스코드 서버 멤버들을 자동으로 매칭하여 커피챗(1:1 대화)을 연결해주는 봇입니다. GitHub Actions로 2주마다 자동 실행되며, Discord Role 기반으로 참여자를 관리합니다. `/coffee join`과 `/coffee leave` 슬래시 명령어로 사용자가 직접 참여/탈퇴할 수 있으며, Astro + @astrojs/cloudflare 어댑터로 웹사이트와 서버리스 엔드포인트를 통합 배포합니다.
+디스코드 서버 멤버들을 자동으로 매칭하여 커피챗(1:1 대화)을 연결해주는 봇입니다. GitHub Actions가 매주 Worker를 불러 2주마다 매칭하며, 매칭 기록은 D1에 남기고, Discord Role 기반으로 참여자를 관리합니다. `/coffee join`과 `/coffee leave` 슬래시 명령어로 사용자가 직접 참여/탈퇴할 수 있으며, Astro + @astrojs/cloudflare 어댑터로 웹사이트와 서버리스 엔드포인트를 통합 배포합니다.
 
 ## Development Commands
 
 ```bash
-# 매칭 실행 (로컬 테스트)
-bun run match
+# 로컬 D1에 마이그레이션 적용 (처음 한 번, 스키마가 바뀔 때마다)
+bun run db:migrate:local
 
-# 리마인드 실행 (로컬 테스트)
-bun run remind
+# 매칭 미리 보기 (bun run dev 를 띄운 뒤. 발표와 저장을 하지 않는다)
+curl -X POST -H "Authorization: Bearer $DISCORD_BOT_TOKEN" "http://localhost:4321/api/match?dry_run=true"
+
+# 스키마(src/db/schema.ts)를 바꾼 뒤 마이그레이션 파일 만들기
+bun run db:generate
+
+# 운영 D1에 마이그레이션 적용
+bun run db:migrate:remote
 
 # 테스트 실행
 bun test
@@ -49,6 +55,8 @@ coffee/
 ├── src/                    ← Astro 소스 (웹사이트 + Discord 엔드포인트)
 │   ├── pages/              ← 웹사이트 페이지 + API 엔드포인트
 │   │   ├── api/discord.ts  ← Discord Interactions 핸들러
+│   │   ├── api/match.ts    ← 매칭 실행 (match.yml 이 부른다)
+│   │   ├── api/remind.ts   ← 리마인드 실행 (remind.yml 이 부른다)
 │   │   ├── index.astro     ← 메인 페이지
 │   │   ├── features.astro
 │   │   └── docs/
@@ -56,48 +64,59 @@ coffee/
 │   ├── layouts/
 │   ├── content/
 │   ├── styles/
+│   ├── db/                 ← D1 스키마(schema.ts)와 연결(index.ts)
+│   ├── lib/auth.ts         ← 매칭·리마인드 엔드포인트의 봇 토큰 확인
 │   └── lib/discord/        ← Discord 핸들러 로직
 │       ├── handlers.ts     ← /coffee join, /coffee leave 처리
 │       ├── verify.ts       ← Ed25519 서명 검증
 │       ├── commands.ts     ← 명령어 정의
 │       └── discord-api.ts  ← Discord REST API 호출
-├── match/                  ← 매칭 로직 (GitHub Actions에서 Bun으로 실행)
-│   ├── index.ts            ← 엔트리포인트: bun run match
-│   ├── remind.ts           ← 엔트리포인트: bun run remind
+├── match/                  ← 매칭 로직 (Worker 안에서 실행)
+│   ├── run.ts              ← 매칭과 리마인드의 전체 흐름 (runMatch, runRemind)
+│   ├── store.ts            ← D1에서 매칭 기록 읽고 쓰기
+│   ├── members.ts          ← Discord REST API 멤버 조회
 │   ├── roles.ts            ← 처리할 역할 선택
 │   ├── matcher.ts          ← 매칭 알고리즘
 │   ├── schedule.ts         ← 스케줄 체크
-│   ├── discord.ts          ← Discord API 멤버 조회
 │   ├── webhook.ts          ← 매칭 결과 발표
 │   ├── reminder.ts         ← 대화가 없는 조에 리마인드
+│   ├── testing.ts          ← 테스트용 메모리 DB
 │   └── types.ts
+├── drizzle/                ← D1 마이그레이션 (drizzle-kit 이 만든다)
 ├── data/                   ← 공유 데이터 + 타입
 │   ├── roles.json          ← 역할 설정
 │   ├── types.ts            ← 공유 타입 (RoleConfig 등)
-│   └── */history.json      ← 매칭 이력
+│   └── */history.json      ← D1로 옮기기 전의 매칭 이력 (더 이상 읽지 않는다)
 ├── scripts/
-│   └── register-commands.ts
+│   ├── register-commands.ts
+│   └── import-history.ts   ← 지난 매칭 이력을 D1에 넣는 SQL 생성
 ├── astro.config.mjs        ← Astro + @astrojs/cloudflare 설정
 ├── wrangler.jsonc           ← Cloudflare Worker 설정 (루트)
 ├── package.json             ← 단일 package.json
 └── tsconfig.json            ← Astro tsconfig
 ```
 
-### 매칭 실행 흐름 (match/index.ts)
+### 매칭 실행 흐름 (match/run.ts 의 runMatch)
 
-1. **스케줄 체크** (`schedule.ts`) - 역할별 스케줄에 따라 매칭 실행 여부 판단 (수동 트리거 시 건너뜀)
-2. **참여자 조회** (`discord.ts`) - Discord API로 특정 Role을 가진 멤버 목록 가져오기
-3. **매칭 이력 로드** (`matcher.ts`) - `data/history.json`에서 과거 매칭 기록 로드
+`match.yml`이 매주 월요일 Worker의 `POST /api/match`를 부른다. Worker가 아래를 실행한다.
+
+1. **매칭 이력 로드** (`store.ts`) - D1에서 역할의 지난 회차 로드
+2. **스케줄 체크** (`schedule.ts`) - 역할별 스케줄에 따라 매칭 실행 여부 판단 (`force=true`면 건너뜀)
+3. **참여자 조회** (`members.ts`) - Discord REST API로 특정 Role을 가진 멤버 목록 가져오기
 4. **매칭 생성** (`matcher.ts`) - Fisher-Yates 셔플 + 중복 방지 알고리즘
 5. **Discord 발표** (`webhook.ts`) - Bot API로 매칭 결과 채널에 조별 쓰레드 생성
-6. **이력 저장** (`matcher.ts`) - 새로운 매칭과 조별 쓰레드 ID를 history.json에 추가
-7. **발표 실패 알림** - 발표하지 못한 조가 있으면 이력을 모두 저장한 뒤 실패로 끝낸다. `match.yml`은 이력을 반영한 채로 실패하고, GitHub이 워크플로 실패를 알린다
+6. **회차 저장** (`store.ts`) - 새 회차를 조 구성, 조별 쓰레드 ID와 함께 D1에 저장
+7. **발표 실패 알림** - 발표하지 못한 조가 있으면 회차를 저장한 뒤 500으로 답한다. `match.yml`이 실패로 끝나고, GitHub이 워크플로 실패를 알린다
 
-### 리마인드 실행 흐름 (match/remind.ts)
+### 리마인드 실행 흐름 (match/run.ts 의 runRemind)
 
-1. **매칭 이력 로드** (`matcher.ts`) - 역할별 마지막 회차와 조별 쓰레드 ID 로드
-2. **날짜 체크** (`schedule.ts`) - 매칭 후 3일이 지났는지 판단 (수동 트리거 시 건너뜀)
+`remind.yml`이 매주 목요일 Worker의 `POST /api/remind`를 부른다.
+
+1. **매칭 이력 로드** (`store.ts`) - 역할별 마지막 회차와 조별 쓰레드 ID 로드
+2. **날짜 체크** (`schedule.ts`) - 매칭 후 3일이 지났는지 판단 (`force=true`면 건너뜀)
 3. **리마인드 전송** (`reminder.ts`) - 봇의 첫 안내 말고는 메시지가 없는 쓰레드에만 한 번 전송
+
+두 엔드포인트는 `Authorization: Bearer <봇 토큰>` 헤더가 있어야 실행한다. 쿼리로 `role`(특정 역할만), `force=true`(날짜 조건 무시), `dry_run=true`(매칭 결과만 돌려주고 발표와 저장을 하지 않음, `/api/match`만)를 받는다.
 
 ### 슬래시 명령어 처리 흐름 (src/pages/api/discord.ts)
 
@@ -110,18 +129,13 @@ coffee/
 
 - **중복 방지**: 최근 4회 매칭 이력과 비교하여 같은 조합 회피 (최대 100번 재시도)
 - **홀수 처리**: 참여자가 홀수일 경우 마지막 조를 3인 1조로 구성
-- **데이터 구조**: `data/history.json`에 날짜별 매칭 기록 저장. 회차마다 조 구성(`pairs`)과, 같은 순서의 조별 쓰레드 ID(`threads`, 생성 실패 시 `null`)를 남긴다. 지난 회차에는 `threads`가 없다
+- **데이터 구조**: D1에 회차(`rounds`), 조(`groups`), 조원(`group_members`) 테이블로 저장한다 (`src/db/schema.ts`). 조의 `thread_id`는 조별 쓰레드 ID이고, 발표하지 못한 조와 쓰레드 ID를 남기기 전 회차의 조는 `null`이다. 코드에서는 `store.ts`가 이를 회차별 `pairs`와 `threads`로 묶어 돌려준다
 
 ### 환경변수
 
-**매칭 (GitHub Actions)**:
+**매칭과 리마인드 호출 (GitHub Actions)**:
 
-- `DISCORD_BOT_TOKEN` - Discord Bot 토큰 (Secret)
-- `DISCORD_SERVER_ID` - 디스코드 서버 ID (Variable)
-
-**리마인드 (GitHub Actions)**:
-
-- `DISCORD_BOT_TOKEN` - Discord Bot 토큰 (Secret)
+- `DISCORD_BOT_TOKEN` - Discord Bot 토큰 (Secret). Worker의 `/api/match`, `/api/remind`를 부를 때 쓴다
 
 **Worker (Cloudflare)**:
 
@@ -129,12 +143,14 @@ coffee/
 - `DISCORD_APPLICATION_ID` - Discord 앱 ID (wrangler.jsonc var)
 - `DISCORD_SERVER_ID` - 서버 ID (wrangler.jsonc var)
 - `DISCORD_BOT_TOKEN` - Bot 토큰 (GitHub secret, 배포 시 Worker secret으로 주입)
+- `DB` - 매칭 기록을 담는 D1 데이터베이스 `coffee` (wrangler.jsonc 바인딩)
 
 ### 배포
 
 - **웹사이트 + Worker**: GitHub Actions (`deploy.yml`, main push 시 배포). PR 미리보기는 `preview.yml`이 Workers Previews로 띄우고 PR이 닫히면 지운다 (설정은 `wrangler.jsonc`의 `previews`)
-- **매칭 실행**: GitHub Actions (`match.yml`, 매주 월요일 cron)
-- **리마인드 실행**: GitHub Actions (`remind.yml`, 매주 목요일 cron)
+- **매칭 실행**: GitHub Actions (`match.yml`, 매주 월요일 cron)가 Worker의 `/api/match`를 부른다
+- **리마인드 실행**: GitHub Actions (`remind.yml`, 매주 목요일 cron)가 Worker의 `/api/remind`를 부른다
+- **D1 마이그레이션**: 배포가 자동으로 적용하지 않는다. 스키마를 바꾼 PR은 머지하고 배포가 끝난 뒤 `bun run db:migrate:remote`를 돌린다
 - **CI**: GitHub Actions (`ci.yml`, lint + test)
 
 배포 URL: `https://coffee.dalestudy.com`
@@ -179,7 +195,14 @@ bun run register-commands
      --data '{"subdomain": "원하는이름"}'
    ```
 
-3. **배포**
+3. **D1 데이터베이스 만들기**
+
+   ```bash
+   bunx wrangler d1 create coffee   # 출력된 database_id 를 wrangler.jsonc 에 넣는다
+   bun run db:migrate:remote
+   ```
+
+4. **배포**
 
    ```bash
    bun run deploy

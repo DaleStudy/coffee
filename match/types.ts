@@ -1,7 +1,7 @@
 export interface MatchRecord {
 	date: string;
 	pairs: string[][];
-	/** pairs와 같은 순서의 조별 쓰레드 ID. 쓰레드를 만들지 못한 조는 null */
+	/** pairs와 같은 순서의 조별 쓰레드 ID. 매칭 결과를 발표하지 못한 조와, 쓰레드 ID를 남기기 전 회차의 조는 null */
 	threads?: (string | null)[];
 }
 

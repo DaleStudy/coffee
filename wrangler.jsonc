@@ -21,6 +21,16 @@
 		"DISCORD_APPLICATION_ID": "1464984307331502092",
 		"DISCORD_SERVER_ID": "775115965964222492"
 	},
+	// 매칭 기록. 미리보기에는 붙이지 않는다: 미리보기는 봇 토큰이 없어서 매칭과 리마인드를 돌릴 수 없다
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "coffee",
+			"database_id": "8b6a5777-d3c1-439f-bcef-5f18a96a04c1",
+			"migrations_dir": "drizzle"
+		}
+	],
+	"observability": { "enabled": true },
 	// PR 미리보기(wrangler preview)는 운영 설정을 상속하지 않으므로 같은 공개 값을 다시 둔다
 	"previews": {
 		"vars": {

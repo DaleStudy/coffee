@@ -6,33 +6,6 @@ import type {
 	Participant,
 } from "./types.ts";
 
-export async function loadHistory(roleName: string): Promise<MatchHistory> {
-	const file = Bun.file(`data/${roleName}/history.json`);
-	if (await file.exists()) {
-		return await file.json();
-	}
-	return { matches: [] };
-}
-
-export async function saveHistory(
-	roleName: string,
-	history: MatchHistory,
-	groups: Participant[][],
-	threads: (string | null)[],
-): Promise<void> {
-	const newRecord = {
-		date: new Date().toISOString().split("T")[0],
-		pairs: groups.map((group) => group.map((p) => p.id)),
-		threads,
-	};
-
-	history.matches.push(newRecord);
-	await Bun.write(
-		`data/${roleName}/history.json`,
-		JSON.stringify(history, null, 2),
-	);
-}
-
 export function shuffle<T>(array: T[]): T[] {
 	const result = [...array];
 	for (let i = result.length - 1; i > 0; i--) {
