@@ -26,7 +26,7 @@
 		{
 			"binding": "DB",
 			"database_name": "coffee",
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "8b6a5777-d3c1-439f-bcef-5f18a96a04c1",
 			"migrations_dir": "drizzle"
 		}
 	],
