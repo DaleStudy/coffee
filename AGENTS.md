@@ -18,7 +18,7 @@ curl -X POST -H "Authorization: Bearer $DISCORD_BOT_TOKEN" "http://localhost:432
 # 스키마(src/db/schema.ts)를 바꾼 뒤 마이그레이션 파일 만들기
 bun run db:generate
 
-# 운영 D1에 마이그레이션 적용
+# 운영 D1에 마이그레이션 적용 (보통은 배포할 때 GitHub Actions가 한다)
 bun run db:migrate:remote
 
 # 테스트 실행
@@ -163,7 +163,7 @@ coffee/
 - **매칭 실행**: GitHub Actions (`match.yml`, 매주 월요일 cron)가 Worker의 `/api/match`를 부른다
 - **리마인드 실행**: GitHub Actions (`remind.yml`, 매주 목요일 cron)가 Worker의 `/api/remind`를 부른다
 - **확인 메시지 실행**: GitHub Actions (`check-in.yml`, 매주 월요일 cron)가 Worker의 `/api/check-in`을 부른다
-- **D1 마이그레이션**: 배포가 자동으로 적용하지 않는다. 테이블이나 칸을 더하는 PR은 머지하기 전에, 지우는 PR은 머지하고 배포가 끝난 뒤에 `bun run db:migrate:remote`를 돌린다. Drizzle은 INSERT에 스키마의 모든 칸을 적으므로, 칸이 없는 DB에 새 코드가 먼저 나가면 회차를 저장하지 못한다
+- **D1 마이그레이션**: `deploy.yml`이 배포 직전에 운영 D1에 적용한다. 그사이 이전 코드가 새 스키마에서 돌아가야 하므로, 테이블이나 칸을 지울 때는 그것을 쓰지 않는 코드를 먼저 배포하고 다음 PR에서 지운다
 - **CI**: GitHub Actions (`ci.yml`, lint + test)
 
 배포 URL: `https://coffee.dalestudy.com`
