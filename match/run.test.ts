@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { runMatch, runRemind } from "./run.ts";
+import { runCheckIn, runMatch, runRemind } from "./run.ts";
 import { loadHistory, saveRound } from "./store.ts";
 import { createTestDb } from "./testing.ts";
 
@@ -12,7 +12,7 @@ const BOT_MESSAGE = { author: { bot: true } };
 /**
  * Discord API를 흉내 낸다. 역할 멤버 4명이 있고, 쓰레드 생성은 threadStatus로 답한다
  */
-function mockDiscord({ threadStatus = 200 } = {}) {
+function mockDiscord({ threadStatus = 200, failingThread = "" } = {}) {
 	const calls: { method: string; url: string }[] = [];
 
 	globalThis.fetch = mock(
@@ -31,6 +31,9 @@ function mockDiscord({ threadStatus = 200 } = {}) {
 			if (urlStr.endsWith("/threads")) {
 				const id = `thread-${calls.filter((c) => c.url.endsWith("/threads")).length}`;
 				return new Response(JSON.stringify({ id }), { status: threadStatus });
+			}
+			if (failingThread && urlStr.includes(`/${failingThread}/`)) {
+				return new Response(null, { status: 403 });
 			}
 			if (urlStr.includes("/messages")) {
 				return new Response(JSON.stringify([BOT_MESSAGE]), { status: 200 });
@@ -130,5 +133,57 @@ describe("runRemind", () => {
 
 		expect(calls).toHaveLength(0);
 		expect(result.log[0]).toContain("매칭 기록이 없어 건너뜁니다");
+	});
+});
+
+describe("runCheckIn", () => {
+	const groups = [
+		[{ id: "1", username: "user-1" }],
+		[{ id: "2", username: "user-2" }],
+		[{ id: "3", username: "user-3" }],
+	];
+	const postUrls = (calls: { method: string; url: string }[]) =>
+		calls.filter((c) => c.method === "POST").map((c) => c.url);
+
+	test("마지막 회차에서 쓰레드가 있는 조에 한 번만 보낸다", async () => {
+		const db = createTestDb();
+		const calls = mockDiscord();
+		const longAgo = new Date("2026-01-05T00:00:00Z");
+		await saveRound(db, ROLE, groups, ["old-1", "old-2", "old-3"], longAgo);
+		await saveRound(db, ROLE, groups, ["new-1", null, "new-3"]);
+
+		const first = await runCheckIn(db, ENV, { role: ROLE, force: true });
+		await runCheckIn(db, ENV, { role: ROLE, force: true });
+
+		expect(first.unsent).toEqual([]);
+		expect(postUrls(calls)).toEqual([
+			expect.stringContaining("/new-1/messages"),
+			expect.stringContaining("/new-3/messages"),
+		]);
+	});
+
+	test("보내지 못한 조를 알리고, 다시 실행하면 그 조에만 보낸다", async () => {
+		const db = createTestDb();
+		mockDiscord({ failingThread: "t-2" });
+		await saveRound(db, ROLE, groups, ["t-1", "t-2", "t-3"]);
+
+		const failed = await runCheckIn(db, ENV, { role: ROLE, force: true });
+		const calls = mockDiscord();
+		const retried = await runCheckIn(db, ENV, { role: ROLE, force: true });
+
+		expect(failed.unsent).toEqual(["테스트 커피챗 2조"]);
+		expect(retried.unsent).toEqual([]);
+		expect(postUrls(calls)).toEqual([expect.stringContaining("/t-2/messages")]);
+	});
+
+	test("보낼 때가 아닌 역할은 건너뛴다", async () => {
+		const db = createTestDb();
+		const calls = mockDiscord();
+		await saveRound(db, ROLE, groups, ["t-1", "t-2", "t-3"]);
+
+		const result = await runCheckIn(db, ENV, { role: ROLE });
+
+		expect(calls).toHaveLength(0);
+		expect(result.log[0]).toContain("확인 메시지를 보낼 때가 아닙니다");
 	});
 });

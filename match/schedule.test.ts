@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isReminderDue, shouldRunToday } from "./schedule.ts";
+import { isCheckInDue, isReminderDue, shouldRunToday } from "./schedule.ts";
 
 describe("shouldRunToday", () => {
 	const today = new Date("2026-04-06T00:00:00Z");
@@ -65,5 +65,27 @@ describe("isReminderDue", () => {
 		expect(isReminderDue(new Date("2026-04-07"), thursday)).toBe(false);
 		// 같은 날 매칭
 		expect(isReminderDue(new Date("2026-04-09"), thursday)).toBe(false);
+	});
+});
+
+describe("isCheckInDue", () => {
+	const monday = new Date("2026-04-27T03:00:00Z");
+	const daysAgo = (days: number) =>
+		new Date(Date.parse("2026-04-27") - days * 86400000);
+
+	test("biweekly는 매칭 1주 뒤 월요일에만 보낸다", () => {
+		expect(isCheckInDue("biweekly", daysAgo(0), monday)).toBe(false);
+		expect(isCheckInDue("biweekly", daysAgo(7), monday)).toBe(true);
+		expect(isCheckInDue("biweekly", daysAgo(14), monday)).toBe(false);
+	});
+
+	test("monthly는 매칭 3주 뒤 월요일에만 보낸다", () => {
+		expect(isCheckInDue("monthly", daysAgo(14), monday)).toBe(false);
+		expect(isCheckInDue("monthly", daysAgo(21), monday)).toBe(true);
+		expect(isCheckInDue("monthly", daysAgo(28), monday)).toBe(false);
+	});
+
+	test("manual은 항상 false", () => {
+		expect(isCheckInDue("manual", daysAgo(7), monday)).toBe(false);
 	});
 });

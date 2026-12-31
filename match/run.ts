@@ -1,10 +1,16 @@
 import type { Database } from "../src/db/index.ts";
+import { sendCheckIn } from "./check-in.ts";
 import { createMatches } from "./matcher.ts";
 import { fetchGuildMembers, selectParticipants } from "./members.ts";
 import { sendReminders } from "./reminder.ts";
 import { selectRoles } from "./roles.ts";
-import { isReminderDue, shouldRunToday } from "./schedule.ts";
-import { loadHistory, saveRound } from "./store.ts";
+import { isCheckInDue, isReminderDue, shouldRunToday } from "./schedule.ts";
+import {
+	loadCheckInRound,
+	loadHistory,
+	markCheckInSent,
+	saveRound,
+} from "./store.ts";
 import { createGroupThreads } from "./webhook.ts";
 
 export interface DiscordEnv {
@@ -27,6 +33,11 @@ export interface RunResult {
 export interface MatchResult extends RunResult {
 	/** 매칭 결과를 발표하지 못한 조 (예: "달레 스터디 커피챗 2조") */
 	unannounced: string[];
+}
+
+export interface CheckInResult extends RunResult {
+	/** 확인 메시지를 보내지 못한 조 (예: "달레 스터디 커피챗 2조") */
+	unsent: string[];
 }
 
 function createLog(): { log: string[]; say: (line: string) => void } {
@@ -148,4 +159,52 @@ export async function runRemind(
 	}
 
 	return { log };
+}
+
+/**
+ * 다음 매칭을 1주 앞둔 역할의 조별 쓰레드에 커피챗을 했는지 묻는 확인 메시지를 보낸다.
+ * 이미 보낸 조는 건너뛰므로, 일부가 실패하면 다시 실행해도 된다
+ */
+export async function runCheckIn(
+	db: Database,
+	env: DiscordEnv,
+	{ role, force = false }: RunOptions,
+): Promise<CheckInResult> {
+	const { log, say } = createLog();
+	const unsent: string[] = [];
+
+	for (const config of selectRoles(role)) {
+		const round = await loadCheckInRound(db, config.name);
+		if (!round) {
+			say(`${config.displayName}: 매칭 기록이 없어 건너뜁니다.`);
+			continue;
+		}
+
+		if (!force && !isCheckInDue(config.schedule, new Date(round.date))) {
+			say(
+				`${config.displayName}: 확인 메시지를 보낼 때가 아닙니다. 건너뜁니다. (마지막 매칭: ${round.date})`,
+			);
+			continue;
+		}
+
+		let sent = 0;
+		for (const group of round.groups) {
+			const name = `${config.displayName} ${group.position + 1}조`;
+			try {
+				await sendCheckIn(env.DISCORD_BOT_TOKEN, group);
+				await markCheckInSent(db, round.id, group.position);
+				sent++;
+			} catch (error) {
+				console.error(`${name} 확인 메시지 전송 중 오류 발생:`, error);
+				unsent.push(name);
+			}
+		}
+		say(
+			sent < round.groups.length
+				? `${config.displayName}: ❌ ${round.groups.length}개 조 가운데 ${round.groups.length - sent}개 조에 확인 메시지를 보내지 못했습니다.`
+				: `${config.displayName}: ✅ ${sent}개 조에 확인 메시지를 보냈습니다.`,
+		);
+	}
+
+	return { log, unsent };
 }

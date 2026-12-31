@@ -9,6 +9,14 @@ export interface MatchHistory {
 	matches: MatchRecord[];
 }
 
+/** 확인 메시지를 보낼 회차 */
+export interface CheckInRound {
+	id: string;
+	date: string;
+	/** 아직 확인 메시지를 보내지 않은 조 */
+	groups: { position: number; threadId: string; memberIds: string[] }[];
+}
+
 export interface Participant {
 	id: string;
 	username: string;

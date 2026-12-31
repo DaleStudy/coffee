@@ -57,6 +57,7 @@ coffee/
 │   │   ├── api/discord.ts  ← Discord Interactions 핸들러
 │   │   ├── api/match.ts    ← 매칭 실행 (match.yml 이 부른다)
 │   │   ├── api/remind.ts   ← 리마인드 실행 (remind.yml 이 부른다)
+│   │   ├── api/check-in.ts ← 확인 메시지 전송 (check-in.yml 이 부른다)
 │   │   ├── index.astro     ← 메인 페이지
 │   │   ├── features.astro
 │   │   └── docs/
@@ -65,14 +66,14 @@ coffee/
 │   ├── content/
 │   ├── styles/
 │   ├── db/                 ← D1 스키마(schema.ts)와 연결(index.ts)
-│   ├── lib/auth.ts         ← 매칭·리마인드 엔드포인트의 봇 토큰 확인
+│   ├── lib/auth.ts         ← 매칭·리마인드·확인 메시지 엔드포인트의 봇 토큰 확인
 │   └── lib/discord/        ← Discord 핸들러 로직
-│       ├── handlers.ts     ← /coffee join, /coffee leave 처리
+│       ├── handlers.ts     ← /coffee join, /coffee leave, 확인 메시지 버튼 처리
 │       ├── verify.ts       ← Ed25519 서명 검증
 │       ├── commands.ts     ← 명령어 정의
 │       └── discord-api.ts  ← Discord REST API 호출
 ├── match/                  ← 매칭 로직 (Worker 안에서 실행)
-│   ├── run.ts              ← 매칭과 리마인드의 전체 흐름 (runMatch, runRemind)
+│   ├── run.ts              ← 매칭, 리마인드, 확인 메시지의 전체 흐름 (runMatch, runRemind, runCheckIn)
 │   ├── store.ts            ← D1에서 매칭 기록 읽고 쓰기
 │   ├── members.ts          ← Discord REST API 멤버 조회
 │   ├── roles.ts            ← 처리할 역할 선택
@@ -80,6 +81,7 @@ coffee/
 │   ├── schedule.ts         ← 스케줄 체크
 │   ├── webhook.ts          ← 매칭 결과 발표
 │   ├── reminder.ts         ← 대화가 없는 조에 리마인드
+│   ├── check-in.ts         ← 커피챗을 했는지 묻는 버튼 메시지
 │   ├── testing.ts          ← 테스트용 메모리 DB
 │   └── types.ts
 ├── drizzle/                ← D1 마이그레이션 (drizzle-kit 이 만든다)
@@ -116,26 +118,36 @@ coffee/
 2. **날짜 체크** (`schedule.ts`) - 매칭 후 3일이 지났는지 판단 (`force=true`면 건너뜀)
 3. **리마인드 전송** (`reminder.ts`) - 봇의 첫 안내 말고는 메시지가 없는 쓰레드에만 한 번 전송
 
-두 엔드포인트는 `Authorization: Bearer <봇 토큰>` 헤더가 있어야 실행한다. 쿼리로 `role`(특정 역할만), `force=true`(날짜 조건 무시), `dry_run=true`(매칭 결과만 돌려주고 발표와 저장을 하지 않음, `/api/match`만)를 받는다.
+### 확인 메시지 흐름 (match/run.ts 의 runCheckIn)
+
+`check-in.yml`이 매주 월요일 Worker의 `POST /api/check-in`을 부른다.
+
+1. **회차 로드** (`store.ts`) - 역할별 마지막 회차에서 아직 확인 메시지를 보내지 않은 조 로드
+2. **날짜 체크** (`schedule.ts`) - 다음 매칭 1주 전인지 판단 (`force=true`면 건너뜀)
+3. **전송** (`check-in.ts`) - 조별 쓰레드에 버튼 네 개가 달린 메시지를 보내고, 보낸 시각을 조에 남긴다
+4. **전송 실패 알림** - 보내지 못한 조가 있으면 500으로 답한다. 다시 실행하면 그 조에만 보낸다
+5. **응답 저장** (`handlers.ts`의 `handleComponent`) - 조원이 버튼을 누르면 Discord가 `/api/discord`를 부른다. 참여 결과를 저장하고, "그만할래요"면 역할도 바로 뺀다
+
+세 엔드포인트는 `Authorization: Bearer <봇 토큰>` 헤더가 있어야 실행한다. 쿼리로 `role`(특정 역할만), `force=true`(날짜 조건 무시), `dry_run=true`(매칭 결과만 돌려주고 발표와 저장을 하지 않음, `/api/match`만)를 받는다.
 
 ### 슬래시 명령어 처리 흐름 (src/pages/api/discord.ts)
 
 1. **서명 검증** (`verify.ts`) - Discord 요청의 Ed25519 서명 검증
 2. **PING/PONG** - Discord 연결 확인 응답
-3. **명령어 라우팅** (`handlers.ts`) - `/coffee join` 또는 `/coffee leave` 처리
+3. **라우팅** (`handlers.ts`) - `/coffee join`, `/coffee leave`, 확인 메시지 버튼 처리
 4. **Role 관리** (`discord-api.ts`) - Discord REST API로 Role 추가/제거
 
 ### 핵심 알고리즘 (matcher.ts)
 
 - **중복 방지**: 최근 4회 매칭 이력과 비교하여 같은 조합 회피 (최대 100번 재시도)
 - **홀수 처리**: 참여자가 홀수일 경우 마지막 조를 3인 1조로 구성
-- **데이터 구조**: D1에 회차(`rounds`), 조(`groups`), 조원(`group_members`) 테이블로 저장한다 (`src/db/schema.ts`). 조의 `thread_id`는 조별 쓰레드 ID이고, 발표하지 못한 조와 쓰레드 ID를 남기기 전 회차의 조는 `null`이다. 코드에서는 `store.ts`가 이를 회차별 `pairs`와 `threads`로 묶어 돌려준다
+- **데이터 구조**: D1에 회차(`rounds`), 조(`groups`), 조원(`group_members`) 테이블로 저장한다 (`src/db/schema.ts`). 조의 `thread_id`는 조별 쓰레드 ID이고, 발표하지 못한 조와 쓰레드 ID를 남기기 전 회차의 조는 `null`이다. `check_in_sent_at`은 확인 메시지를 보낸 시각이고, 조원의 `attendance`는 버튼으로 받은 참여 결과다. 확인 메시지를 보낸 조인데 `attendance`가 `null`이면 응답하지 않은 것이다. 코드에서는 `store.ts`가 조 구성을 회차별 `pairs`와 `threads`로 묶어 돌려준다
 
 ### 환경변수
 
-**매칭과 리마인드 호출 (GitHub Actions)**:
+**매칭, 리마인드, 확인 메시지 호출 (GitHub Actions)**:
 
-- `DISCORD_BOT_TOKEN` - Discord Bot 토큰 (Secret). Worker의 `/api/match`, `/api/remind`를 부를 때 쓴다
+- `DISCORD_BOT_TOKEN` - Discord Bot 토큰 (Secret). Worker의 `/api/match`, `/api/remind`, `/api/check-in`을 부를 때 쓴다
 
 **Worker (Cloudflare)**:
 
@@ -150,7 +162,8 @@ coffee/
 - **웹사이트 + Worker**: GitHub Actions (`deploy.yml`, main push 시 배포). PR 미리보기는 `preview.yml`이 Workers Previews로 띄우고 PR이 닫히면 지운다 (설정은 `wrangler.jsonc`의 `previews`)
 - **매칭 실행**: GitHub Actions (`match.yml`, 매주 월요일 cron)가 Worker의 `/api/match`를 부른다
 - **리마인드 실행**: GitHub Actions (`remind.yml`, 매주 목요일 cron)가 Worker의 `/api/remind`를 부른다
-- **D1 마이그레이션**: 배포가 자동으로 적용하지 않는다. 스키마를 바꾼 PR은 머지하고 배포가 끝난 뒤 `bun run db:migrate:remote`를 돌린다
+- **확인 메시지 실행**: GitHub Actions (`check-in.yml`, 매주 월요일 cron)가 Worker의 `/api/check-in`을 부른다
+- **D1 마이그레이션**: 배포가 자동으로 적용하지 않는다. 테이블이나 칸을 더하는 PR은 머지하기 전에, 지우는 PR은 머지하고 배포가 끝난 뒤에 `bun run db:migrate:remote`를 돌린다. Drizzle은 INSERT에 스키마의 모든 칸을 적으므로, 칸이 없는 DB에 새 코드가 먼저 나가면 회차를 저장하지 못한다
 - **CI**: GitHub Actions (`ci.yml`, lint + test)
 
 배포 URL: `https://coffee.dalestudy.com`

@@ -29,6 +29,7 @@ export async function removeRole(
 	guildId: string,
 	userId: string,
 	roleId: string,
+	reason: string,
 ): Promise<void> {
 	const response = await fetch(
 		`${DISCORD_API}/guilds/${guildId}/members/${userId}/roles/${roleId}`,
@@ -36,7 +37,7 @@ export async function removeRole(
 			method: "DELETE",
 			headers: {
 				Authorization: `Bot ${botToken}`,
-				"X-Audit-Log-Reason": encodeURIComponent("커피챗 탈퇴 (/coffee leave)"),
+				"X-Audit-Log-Reason": encodeURIComponent(reason),
 			},
 		},
 	);

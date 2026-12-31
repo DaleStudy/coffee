@@ -27,14 +27,14 @@ bun install
 
 ## 환경변수 설정
 
-### 매칭과 리마인드 (`/api/match`, `/api/remind`)
+### 매칭, 리마인드, 확인 메시지 (`/api/match`, `/api/remind`, `/api/check-in`)
 
-매칭과 리마인드는 Worker가 실행하고, 기록은 D1에 남깁니다. `Authorization: Bearer <봇 토큰>` 헤더를 붙여 `POST`로 부릅니다.
+매칭, 리마인드, 확인 메시지는 Worker가 실행하고, 기록은 D1에 남깁니다. `Authorization: Bearer <봇 토큰>` 헤더를 붙여 `POST`로 부릅니다.
 
 | 쿼리           | 설명                                                              |
 | -------------- | ----------------------------------------------------------------- |
 | `role`         | 특정 역할만 처리 (예: `coffee`). 없으면 전체                      |
-| `force=true`   | 매칭 주기나 리마인드 날짜를 확인하지 않고 실행                    |
+| `force=true`   | 매칭 주기나 보낼 날짜를 확인하지 않고 실행                        |
 | `dry_run=true` | 매칭 결과만 돌려주고 발표와 저장을 하지 않음 (`/api/match`만)     |
 
 ### Worker (Cloudflare)
@@ -55,7 +55,7 @@ bun install
 
 1. Repository Settings > Secrets and variables > Actions
 2. **Secrets** 탭에서 추가:
-   - `DISCORD_BOT_TOKEN` — Worker 배포에 넣고, 매칭과 리마인드를 부를 때도 씁니다
+   - `DISCORD_BOT_TOKEN` — Worker 배포에 넣고, 매칭, 리마인드, 확인 메시지를 부를 때도 씁니다
    - `CLOUDFLARE_API_TOKEN` — Worker 자동 배포용 ([발급 방법](https://dash.cloudflare.com/profile/api-tokens)에서 "Edit Cloudflare Workers" 템플릿 사용)
 
 ## Discord 봇 설정
@@ -89,7 +89,7 @@ Discord Developer Portal에서 토큰을 재발급하면 아래 **3곳 모두** 
 
 ### Interactions Endpoint URL 설정
 
-슬래시 명령어(`/coffee join`, `/coffee leave`)를 사용하려면 Worker 배포 후 Endpoint URL을 등록해야 합니다.
+슬래시 명령어(`/coffee join`, `/coffee leave`)와 확인 메시지의 버튼을 사용하려면 Worker 배포 후 Endpoint URL을 등록해야 합니다.
 
 1. [Discord Developer Portal](https://discord.com/developers/applications) → 앱 선택
 2. General Information → **Interactions Endpoint URL**에 `https://coffee.dalestudy.com/api/discord` 입력
@@ -122,8 +122,9 @@ curl -X POST -H "Authorization: Bearer $DISCORD_BOT_TOKEN" \
 - **스케줄**: 매주 월요일 UTC 00:00 (KST 09:00)
 - **격주 실행**: 짝수 주차에만 실행
 - 수동 실행 시에는 주차 상관없이 실행
-- 워크플로는 Worker의 `/api/match`, `/api/remind`를 부르기만 하고, 매칭과 기록 저장은 Worker가 합니다
+- 워크플로는 Worker의 `/api/match`, `/api/remind`, `/api/check-in`을 부르기만 하고, 매칭과 기록 저장은 Worker가 합니다
 - **리마인드**: 매주 목요일 UTC 00:00 (KST 09:00)에 `remind.yml`이 실행. 매칭 후 3일이 지나도록 봇의 첫 안내 말고는 메시지가 없는 조별 쓰레드에 한 번 리마인드 전송
+- **확인 메시지**: 매주 월요일 UTC 00:00 (KST 09:00)에 `check-in.yml`이 실행. 다음 매칭 1주 전에 조별 쓰레드로 커피챗을 했는지 묻고, 버튼으로 받은 응답을 D1에 저장
 
 ### 수동 실행
 
