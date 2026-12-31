@@ -83,13 +83,13 @@ Discord Developer Portal에서 토큰을 재발급하면 아래 **3곳 모두** 
 2. **SERVER MEMBERS INTENT** 활성화 (필수)
 3. OAuth2 > URL Generator에서 권한 설정:
    - Scopes: `bot`, `applications.commands`
-   - Bot Permissions: `Read Messages/View Channels`, `Read Message History`, `Send Messages`, `Send Messages in Threads`, `Create Public Threads`, `Manage Roles`
+   - Bot Permissions: `Read Messages/View Channels`, `Read Message History`, `Add Reactions`, `Send Messages`, `Send Messages in Threads`, `Create Public Threads`, `Manage Roles`
 4. 생성된 URL로 서버에 봇 초대
 5. **중요**: 서버 설정 > 역할에서 봇 역할이 커피챗 Role보다 **위에** 위치해야 합니다
 
 ### Interactions Endpoint URL 설정
 
-슬래시 명령어(`/coffee join`, `/coffee leave`)와 확인 메시지의 버튼을 사용하려면 Worker 배포 후 Endpoint URL을 등록해야 합니다.
+슬래시 명령어(`/coffee join`, `/coffee leave`)를 사용하려면 Worker 배포 후 Endpoint URL을 등록해야 합니다.
 
 1. [Discord Developer Portal](https://discord.com/developers/applications) → 앱 선택
 2. General Information → **Interactions Endpoint URL**에 `https://coffee.dalestudy.com/api/discord` 입력
@@ -124,7 +124,7 @@ curl -X POST -H "Authorization: Bearer $DISCORD_BOT_TOKEN" \
 - 수동 실행 시에는 주차 상관없이 실행
 - 워크플로는 Worker의 `/api/match`, `/api/remind`, `/api/check-in`을 부르기만 하고, 매칭과 기록 저장은 Worker가 합니다
 - **리마인드**: 매주 목요일 UTC 00:00 (KST 09:00)에 `remind.yml`이 실행. 매칭 후 3일이 지나도록 봇의 첫 안내 말고는 메시지가 없는 조별 쓰레드에 한 번 리마인드 전송
-- **확인 메시지**: 매주 월요일 UTC 00:00 (KST 09:00)에 `check-in.yml`이 실행. 다음 매칭 1주 전에 조별 쓰레드로 커피챗을 했는지 묻고, 버튼으로 받은 응답을 D1에 저장
+- **확인 메시지**: 매주 월요일 UTC 00:00 (KST 09:00)에 `check-in.yml`이 실행. 다음 매칭 1주 전에 조별 쓰레드로 커피챗을 했는지 묻고, 다음 매칭 때 이모지 반응을 읽어 D1에 저장
 
 ### 수동 실행
 

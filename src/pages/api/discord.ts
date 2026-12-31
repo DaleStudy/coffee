@@ -3,15 +3,12 @@ import type { APIRoute } from "astro";
 import {
 	type APIApplicationCommandAutocompleteInteraction,
 	type APIChatInputApplicationCommandInteraction,
-	type APIMessageComponentInteraction,
 	InteractionResponseType,
 	InteractionType,
 } from "discord-api-types/v10";
-import { getDb } from "../../db/index.ts";
 import {
 	handleAutocomplete,
 	handleCommand,
-	handleComponent,
 } from "../../lib/discord/handlers.ts";
 import { verifyRequest } from "../../lib/discord/verify.ts";
 
@@ -54,14 +51,6 @@ export const POST: APIRoute = async ({ request }) => {
 				DISCORD_BOT_TOKEN: env.DISCORD_BOT_TOKEN,
 				DISCORD_SERVER_ID: env.DISCORD_SERVER_ID,
 			},
-		);
-	}
-
-	if (interaction.type === InteractionType.MessageComponent) {
-		return handleComponent(
-			interaction as APIMessageComponentInteraction,
-			getDb(env.DB),
-			env,
 		);
 	}
 

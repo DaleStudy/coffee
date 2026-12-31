@@ -68,7 +68,7 @@ coffee/
 │   ├── db/                 ← D1 스키마(schema.ts)와 연결(index.ts)
 │   ├── lib/auth.ts         ← 매칭·리마인드·확인 메시지 엔드포인트의 봇 토큰 확인
 │   └── lib/discord/        ← Discord 핸들러 로직
-│       ├── handlers.ts     ← /coffee join, /coffee leave, 확인 메시지 버튼 처리
+│       ├── handlers.ts     ← /coffee join, /coffee leave 처리
 │       ├── verify.ts       ← Ed25519 서명 검증
 │       ├── commands.ts     ← 명령어 정의
 │       └── discord-api.ts  ← Discord REST API 호출
@@ -81,7 +81,7 @@ coffee/
 │   ├── schedule.ts         ← 스케줄 체크
 │   ├── webhook.ts          ← 매칭 결과 발표
 │   ├── reminder.ts         ← 대화가 없는 조에 리마인드
-│   ├── check-in.ts         ← 커피챗을 했는지 묻는 버튼 메시지
+│   ├── check-in.ts         ← 확인 메시지 전송과 반응 읽기
 │   ├── testing.ts          ← 테스트용 메모리 DB
 │   └── types.ts
 ├── drizzle/                ← D1 마이그레이션 (drizzle-kit 이 만든다)
@@ -104,11 +104,12 @@ coffee/
 
 1. **매칭 이력 로드** (`store.ts`) - D1에서 역할의 지난 회차 로드
 2. **스케줄 체크** (`schedule.ts`) - 역할별 스케줄에 따라 매칭 실행 여부 판단 (`force=true`면 건너뜀)
-3. **참여자 조회** (`members.ts`) - Discord REST API로 특정 Role을 가진 멤버 목록 가져오기
-4. **매칭 생성** (`matcher.ts`) - Fisher-Yates 셔플 + 중복 방지 알고리즘
-5. **Discord 발표** (`webhook.ts`) - Bot API로 매칭 결과 채널에 조별 쓰레드 생성
-6. **회차 저장** (`store.ts`) - 새 회차를 조 구성, 조별 쓰레드 ID와 함께 D1에 저장
-7. **발표 실패 알림** - 발표하지 못한 조가 있으면 회차를 저장한 뒤 500으로 답한다. `match.yml`이 실패로 끝나고, GitHub이 워크플로 실패를 알린다
+3. **지난 참여 결과 저장** (`check-in.ts`) - 지난 확인 메시지의 반응을 읽어 조원별 `attendance`로 저장. 읽지 못한 조는 다음 매칭 때 다시 읽는다
+4. **참여자 조회** (`members.ts`) - Discord REST API로 특정 Role을 가진 멤버 목록 가져오기
+5. **매칭 생성** (`matcher.ts`) - Fisher-Yates 셔플 + 중복 방지 알고리즘
+6. **Discord 발표** (`webhook.ts`) - Bot API로 매칭 결과 채널에 조별 쓰레드 생성
+7. **회차 저장** (`store.ts`) - 새 회차를 조 구성, 조별 쓰레드 ID와 함께 D1에 저장
+8. **발표 실패 알림** - 발표하지 못한 조가 있으면 회차를 저장한 뒤 500으로 답한다. `match.yml`이 실패로 끝나고, GitHub이 워크플로 실패를 알린다
 
 ### 리마인드 실행 흐름 (match/run.ts 의 runRemind)
 
@@ -122,11 +123,10 @@ coffee/
 
 `check-in.yml`이 매주 월요일 Worker의 `POST /api/check-in`을 부른다.
 
-1. **회차 로드** (`store.ts`) - 역할별 마지막 회차에서 아직 확인 메시지를 보내지 않은 조 로드
+1. **회차 로드** (`store.ts`) - 역할별 마지막 회차에서 쓰레드가 있는 조 로드
 2. **날짜 체크** (`schedule.ts`) - 다음 매칭 1주 전인지 판단 (`force=true`면 건너뜀)
-3. **전송** (`check-in.ts`) - 조별 쓰레드에 버튼 네 개가 달린 메시지를 보내고, 보낸 시각을 조에 남긴다
-4. **전송 실패 알림** - 보내지 못한 조가 있으면 500으로 답한다. 다시 실행하면 그 조에만 보낸다
-5. **응답 저장** (`handlers.ts`의 `handleComponent`) - 조원이 버튼을 누르면 Discord가 `/api/discord`를 부른다. 참여 결과를 저장하고, "그만할래요"면 역할도 바로 뺀다
+3. **전송** (`check-in.ts`) - 조별 쓰레드에 확인 메시지를 보내 메시지 ID를 저장하고, 이모지 ✅ ⏳ 🙏 👋 를 미리 단다. 여러 개를 누른 사람은 👋 > ✅ > 🙏 > ⏳ 순으로 하나만 센다
+4. **전송 실패 알림** - 보내지 못한 조가 있으면 500으로 답한다. 다시 실행하면 빠진 메시지와 이모지만 채운다
 
 세 엔드포인트는 `Authorization: Bearer <봇 토큰>` 헤더가 있어야 실행한다. 쿼리로 `role`(특정 역할만), `force=true`(날짜 조건 무시), `dry_run=true`(매칭 결과만 돌려주고 발표와 저장을 하지 않음, `/api/match`만)를 받는다.
 
@@ -134,14 +134,14 @@ coffee/
 
 1. **서명 검증** (`verify.ts`) - Discord 요청의 Ed25519 서명 검증
 2. **PING/PONG** - Discord 연결 확인 응답
-3. **라우팅** (`handlers.ts`) - `/coffee join`, `/coffee leave`, 확인 메시지 버튼 처리
+3. **명령어 라우팅** (`handlers.ts`) - `/coffee join` 또는 `/coffee leave` 처리
 4. **Role 관리** (`discord-api.ts`) - Discord REST API로 Role 추가/제거
 
 ### 핵심 알고리즘 (matcher.ts)
 
 - **중복 방지**: 최근 4회 매칭 이력과 비교하여 같은 조합 회피 (최대 100번 재시도)
 - **홀수 처리**: 참여자가 홀수일 경우 마지막 조를 3인 1조로 구성
-- **데이터 구조**: D1에 회차(`rounds`), 조(`groups`), 조원(`group_members`) 테이블로 저장한다 (`src/db/schema.ts`). 조의 `thread_id`는 조별 쓰레드 ID이고, 발표하지 못한 조와 쓰레드 ID를 남기기 전 회차의 조는 `null`이다. `check_in_sent_at`은 확인 메시지를 보낸 시각이고, 조원의 `attendance`는 버튼으로 받은 참여 결과다. 확인 메시지를 보낸 조인데 `attendance`가 `null`이면 응답하지 않은 것이다. 코드에서는 `store.ts`가 조 구성을 회차별 `pairs`와 `threads`로 묶어 돌려준다
+- **데이터 구조**: D1에 회차(`rounds`), 조(`groups`), 조원(`group_members`) 테이블로 저장한다 (`src/db/schema.ts`). 조의 `thread_id`는 조별 쓰레드 ID이고, 발표하지 못한 조와 쓰레드 ID를 남기기 전 회차의 조는 `null`이다. `check_in_message_id`는 확인 메시지 ID이고, 조원의 `attendance`는 참여 결과(`met`, `later`, `excused`, `left`, `none`)다. 반응을 읽기 전이거나 확인 메시지를 보내지 않은 회차는 `null`이다. 코드에서는 `store.ts`가 조 구성을 회차별 `pairs`와 `threads`로 묶어 돌려준다
 
 ### 환경변수
 

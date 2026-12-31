@@ -1,7 +1,7 @@
 {
 	"version": "6",
 	"dialect": "sqlite",
-	"id": "171a158f-8ee2-43e8-93a9-f947782f2c4a",
+	"id": "085cb879-ff55-4f5e-b3d6-64ecb6fa107e",
 	"prevId": "fd19b224-c214-47e9-9a72-019341adfef7",
 	"tables": {
 		"group_members": {
@@ -81,8 +81,8 @@
 					"notNull": false,
 					"autoincrement": false
 				},
-				"check_in_sent_at": {
-					"name": "check_in_sent_at",
+				"check_in_message_id": {
+					"name": "check_in_message_id",
 					"type": "text",
 					"primaryKey": false,
 					"notNull": false,
