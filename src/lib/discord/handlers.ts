@@ -33,8 +33,9 @@ export function handleAutocomplete(
 	const choices = (rolesConfig as RoleConfig[])
 		.filter(
 			(role) =>
-				role.name.toLowerCase().includes(query) ||
-				role.displayName.toLowerCase().includes(query),
+				!role.hidden &&
+				(role.name.toLowerCase().includes(query) ||
+					role.displayName.toLowerCase().includes(query)),
 		)
 		.slice(0, 25)
 		.map((role) => ({
