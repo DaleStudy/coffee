@@ -1,5 +1,5 @@
 import type { Database } from "../src/db/index.ts";
-import { addReactions, readAttendance, sendCheckIn } from "./check-in.ts";
+import { readAttendance, sendCheckIn } from "./check-in.ts";
 import { createMatches } from "./matcher.ts";
 import { fetchGuildMembers, selectParticipants } from "./members.ts";
 import { sendReminders } from "./reminder.ts";
@@ -39,7 +39,7 @@ export interface MatchResult extends RunResult {
 }
 
 export interface CheckInResult extends RunResult {
-	/** 확인 메시지를 보내지 못했거나 이모지를 다 달지 못한 조 (예: "달레 스터디 커피챗 2조") */
+	/** 확인 메시지를 보내지 못한 조 (예: "달레 스터디 커피챗 2조") */
 	unsent: string[];
 }
 
@@ -55,7 +55,7 @@ function createLog(): { log: string[]; say: (line: string) => void } {
 }
 
 /**
- * 지난 확인 메시지의 반응을 읽어 참여 결과를 저장한다.
+ * 지난 확인 메시지의 투표 결과를 읽어 참여 결과를 저장한다.
  * 읽지 못한 조가 있어도 매칭은 계속하고, 그 조는 다음 매칭 때 다시 읽는다
  */
 async function collectAttendance(
@@ -73,11 +73,14 @@ async function collectAttendance(
 			await saveAttendance(db, group, await readAttendance(botToken, group));
 			read++;
 		} catch (error) {
-			console.error(`쓰레드 ${group.threadId} 반응 조회 중 오류 발생:`, error);
+			console.error(
+				`쓰레드 ${group.threadId} 투표 결과 조회 중 오류 발생:`,
+				error,
+			);
 		}
 	}
 	say(
-		`${displayName}: 확인 메시지 ${unread.length}개 가운데 ${read}개의 반응을 저장했습니다.`,
+		`${displayName}: 확인 메시지 ${unread.length}개 가운데 ${read}개의 투표 결과를 저장했습니다.`,
 	);
 }
 
@@ -197,7 +200,7 @@ export async function runRemind(
 
 /**
  * 다음 매칭을 1주 앞둔 역할의 조별 쓰레드에 커피챗을 했는지 묻는 확인 메시지를 보낸다.
- * 이미 보낸 조에는 빠진 이모지만 채우므로, 일부가 실패하면 다시 실행해도 된다
+ * 이미 보낸 조는 건너뛰므로, 일부가 실패하면 다시 실행해도 된다
  */
 export async function runCheckIn(
 	db: Database,
@@ -221,16 +224,13 @@ export async function runCheckIn(
 			continue;
 		}
 
+		const pending = round.groups.filter((group) => !group.messageId);
 		const failed: string[] = [];
-		for (const group of round.groups) {
+		for (const group of pending) {
 			const name = `${config.displayName} ${group.position + 1}조`;
 			try {
-				let { messageId } = group;
-				if (!messageId) {
-					messageId = await sendCheckIn(env.DISCORD_BOT_TOKEN, group);
-					await saveCheckInMessage(db, group, messageId);
-				}
-				await addReactions(env.DISCORD_BOT_TOKEN, group.threadId, messageId);
+				const messageId = await sendCheckIn(env.DISCORD_BOT_TOKEN, group);
+				await saveCheckInMessage(db, group, messageId);
 			} catch (error) {
 				console.error(`${name} 확인 메시지 전송 중 오류 발생:`, error);
 				failed.push(name);
@@ -239,8 +239,8 @@ export async function runCheckIn(
 		unsent.push(...failed);
 		say(
 			failed.length > 0
-				? `${config.displayName}: ❌ ${round.groups.length}개 조 가운데 ${failed.length}개 조에 확인 메시지를 보내지 못했습니다.`
-				: `${config.displayName}: ✅ ${round.groups.length}개 조에 확인 메시지를 보냈습니다.`,
+				? `${config.displayName}: ❌ ${pending.length}개 조 가운데 ${failed.length}개 조에 확인 메시지를 보내지 못했습니다.`
+				: `${config.displayName}: ✅ ${pending.length}개 조에 확인 메시지를 보냈습니다.`,
 		);
 	}
 

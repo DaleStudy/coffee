@@ -41,14 +41,14 @@ function mockDiscord({
 			if (failing && urlStr.includes(failing)) {
 				return new Response(null, { status: 403 });
 			}
-			if (method === "PUT") return new Response(null, { status: 204 });
-			if (urlStr.includes("/reactions/")) {
-				return Response.json([{ id: metUserId }]);
+			if (urlStr.includes("/polls/message/answers/1")) {
+				return Response.json({ users: metUserId ? [{ id: metUserId }] : [] });
 			}
 			if (urlStr.endsWith("/messages/message")) {
-				const count_details = { normal: metUserId ? 2 : 1, burst: 0 };
-				const reaction = { emoji: { name: "✅" }, me: true, count_details };
-				return Response.json({ reactions: [reaction] });
+				const answers = [
+					{ answer_id: 1, poll_media: { emoji: { name: "✅" } } },
+				];
+				return Response.json({ poll: { answers } });
 			}
 			if (method === "POST" && urlStr.endsWith("/messages")) {
 				return Response.json({ id: "message" });
@@ -193,20 +193,6 @@ describe("runCheckIn", () => {
 		expect(messagesTo(calls)).toEqual(["t-2"]);
 	});
 
-	test("이모지를 달지 못한 조는 다시 실행하면 메시지 없이 이모지만 단다", async () => {
-		const db = createTestDb();
-		mockDiscord({ failing: "/reactions/" });
-		await saveRound(db, ROLE, groups, ["t-1", null, null]);
-
-		const failed = await runCheckIn(db, ENV, { role: ROLE, force: true });
-		const calls = mockDiscord();
-		await runCheckIn(db, ENV, { role: ROLE, force: true });
-
-		expect(failed.unsent).toEqual(["테스트 커피챗 1조"]);
-		expect(messagesTo(calls)).toEqual([]);
-		expect(calls.filter((c) => c.method === "PUT")).toHaveLength(4);
-	});
-
 	test("보낼 때가 아닌 역할은 건너뛴다", async () => {
 		const db = createTestDb();
 		const calls = mockDiscord();
@@ -238,19 +224,19 @@ describe("runMatch의 참여 결과 저장", () => {
 		return db;
 	}
 
-	test("새로 매칭하기 전에 지난 회차의 반응을 읽어 저장한다", async () => {
+	test("새로 매칭하기 전에 지난 회차의 투표 결과를 읽어 저장한다", async () => {
 		const db = await checkedInDb();
 		const calls = mockDiscord({ metUserId: "1" });
 
 		await runMatch(db, ENV, { role: ROLE, force: true });
 
 		expect(await attendances(db)).toEqual(["met", "none"]);
-		const lastRead = calls.findLastIndex((c) => c.url.includes("/reactions/"));
+		const lastRead = calls.findLastIndex((c) => c.url.includes("/polls/"));
 		const firstThread = calls.findIndex((c) => c.url.endsWith("/threads"));
 		expect(lastRead).toBeLessThan(firstThread);
 	});
 
-	test("반응을 읽지 못해도 매칭하고, 다음 매칭 때 다시 읽는다", async () => {
+	test("투표 결과를 읽지 못해도 매칭하고, 다음 매칭 때 다시 읽는다", async () => {
 		const db = await checkedInDb();
 
 		mockDiscord({ failing: "/thread/" });
@@ -263,7 +249,7 @@ describe("runMatch의 참여 결과 저장", () => {
 		expect(await attendances(db)).toEqual(["none", "met"]);
 	});
 
-	test("dry run은 반응을 읽지 않는다", async () => {
+	test("dry run은 투표 결과를 읽지 않는다", async () => {
 		const db = await checkedInDb();
 		mockDiscord({ metUserId: "1" });
 
