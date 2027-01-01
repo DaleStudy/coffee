@@ -164,7 +164,7 @@ export async function loadLastRound(
 }
 
 /**
- * 확인 메시지를 보냈지만 아직 반응을 읽지 않은 조를 돌려준다.
+ * 확인 메시지를 보냈지만 아직 투표 결과를 읽지 않은 조를 돌려준다.
  * 마지막 회차만 보지 않으므로, 지난번에 읽지 못한 조도 다시 읽는다
  */
 export function loadUnreadCheckIns(

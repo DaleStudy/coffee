@@ -43,7 +43,7 @@ export const groupMembers = sqliteTable(
 		roundId: text("round_id").notNull(),
 		groupPosition: integer("group_position").notNull(),
 		userId: text("user_id").notNull(), // Discord 사용자 ID
-		attendance: text("attendance", { enum: ATTENDANCES }), // 참여 결과. 반응을 읽기 전이면 null
+		attendance: text("attendance", { enum: ATTENDANCES }), // 참여 결과. 투표 결과를 읽기 전이면 null
 	},
 	(t) => [
 		primaryKey({ columns: [t.roundId, t.groupPosition, t.userId] }),

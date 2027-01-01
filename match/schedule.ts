@@ -7,7 +7,7 @@ const INTERVAL_DAYS: Record<Exclude<MatchSchedule, "manual">, number> = {
 };
 
 export const REMINDER_DELAY_DAYS = 3;
-const CHECK_IN_LEAD_DAYS = 7;
+export const CHECK_IN_LEAD_DAYS = 7;
 
 function daysBetween(from: Date, to: Date): number {
 	return Math.floor((to.getTime() - from.getTime()) / 86400000);

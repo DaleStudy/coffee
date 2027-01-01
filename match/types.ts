@@ -9,7 +9,7 @@ export interface MatchHistory {
 	matches: MatchRecord[];
 }
 
-/** 확인 메시지를 보내거나 반응을 읽을 조 */
+/** 확인 메시지를 보내거나 투표 결과를 읽을 조 */
 export interface CheckInGroup {
 	roundId: string;
 	position: number;
