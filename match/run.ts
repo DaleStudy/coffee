@@ -1,10 +1,19 @@
 import type { Database } from "../src/db/index.ts";
+import { addReactions, readAttendance, sendCheckIn } from "./check-in.ts";
 import { createMatches } from "./matcher.ts";
 import { fetchGuildMembers, selectParticipants } from "./members.ts";
 import { sendReminders } from "./reminder.ts";
 import { selectRoles } from "./roles.ts";
-import { isReminderDue, shouldRunToday } from "./schedule.ts";
-import { loadHistory, saveRound } from "./store.ts";
+import { isCheckInDue, isReminderDue, shouldRunToday } from "./schedule.ts";
+import {
+	loadHistory,
+	loadLastRound,
+	loadUnreadCheckIns,
+	saveAttendance,
+	saveCheckInMessage,
+	saveRound,
+} from "./store.ts";
+import type { RoleConfig } from "./types.ts";
 import { createGroupThreads } from "./webhook.ts";
 
 export interface DiscordEnv {
@@ -29,6 +38,11 @@ export interface MatchResult extends RunResult {
 	unannounced: string[];
 }
 
+export interface CheckInResult extends RunResult {
+	/** 확인 메시지를 보내지 못했거나 이모지를 다 달지 못한 조 (예: "달레 스터디 커피챗 2조") */
+	unsent: string[];
+}
+
 function createLog(): { log: string[]; say: (line: string) => void } {
 	const log: string[] = [];
 	return {
@@ -41,7 +55,34 @@ function createLog(): { log: string[]; say: (line: string) => void } {
 }
 
 /**
- * 매칭할 때가 된 역할을 매칭하고, 조별 쓰레드로 발표한 뒤 회차를 저장한다.
+ * 지난 확인 메시지의 반응을 읽어 참여 결과를 저장한다.
+ * 읽지 못한 조가 있어도 매칭은 계속하고, 그 조는 다음 매칭 때 다시 읽는다
+ */
+async function collectAttendance(
+	db: Database,
+	botToken: string,
+	{ name, displayName }: RoleConfig,
+	say: (line: string) => void,
+): Promise<void> {
+	const unread = await loadUnreadCheckIns(db, name);
+	if (unread.length === 0) return;
+
+	let read = 0;
+	for (const group of unread) {
+		try {
+			await saveAttendance(db, group, await readAttendance(botToken, group));
+			read++;
+		} catch (error) {
+			console.error(`쓰레드 ${group.threadId} 반응 조회 중 오류 발생:`, error);
+		}
+	}
+	say(
+		`${displayName}: 확인 메시지 ${unread.length}개 가운데 ${read}개의 반응을 저장했습니다.`,
+	);
+}
+
+/**
+ * 매칭할 때가 된 역할의 지난 참여 결과를 저장하고, 새로 매칭해 조별 쓰레드로 발표한 뒤 회차를 저장한다.
  * dryRun이면 매칭 결과만 돌려주고 발표와 저장은 하지 않는다
  */
 export async function runMatch(
@@ -65,6 +106,10 @@ export async function runMatch(
 				);
 				continue;
 			}
+		}
+
+		if (!dryRun) {
+			await collectAttendance(db, env.DISCORD_BOT_TOKEN, config, say);
 		}
 
 		members ??= await fetchGuildMembers(
@@ -148,4 +193,56 @@ export async function runRemind(
 	}
 
 	return { log };
+}
+
+/**
+ * 다음 매칭을 1주 앞둔 역할의 조별 쓰레드에 커피챗을 했는지 묻는 확인 메시지를 보낸다.
+ * 이미 보낸 조에는 빠진 이모지만 채우므로, 일부가 실패하면 다시 실행해도 된다
+ */
+export async function runCheckIn(
+	db: Database,
+	env: DiscordEnv,
+	{ role, force = false }: RunOptions,
+): Promise<CheckInResult> {
+	const { log, say } = createLog();
+	const unsent: string[] = [];
+
+	for (const config of selectRoles(role)) {
+		const round = await loadLastRound(db, config.name);
+		if (!round) {
+			say(`${config.displayName}: 매칭 기록이 없어 건너뜁니다.`);
+			continue;
+		}
+
+		if (!force && !isCheckInDue(config.schedule, new Date(round.date))) {
+			say(
+				`${config.displayName}: 확인 메시지를 보낼 때가 아닙니다. 건너뜁니다. (마지막 매칭: ${round.date})`,
+			);
+			continue;
+		}
+
+		const failed: string[] = [];
+		for (const group of round.groups) {
+			const name = `${config.displayName} ${group.position + 1}조`;
+			try {
+				let { messageId } = group;
+				if (!messageId) {
+					messageId = await sendCheckIn(env.DISCORD_BOT_TOKEN, group);
+					await saveCheckInMessage(db, group, messageId);
+				}
+				await addReactions(env.DISCORD_BOT_TOKEN, group.threadId, messageId);
+			} catch (error) {
+				console.error(`${name} 확인 메시지 전송 중 오류 발생:`, error);
+				failed.push(name);
+			}
+		}
+		unsent.push(...failed);
+		say(
+			failed.length > 0
+				? `${config.displayName}: ❌ ${round.groups.length}개 조 가운데 ${failed.length}개 조에 확인 메시지를 보내지 못했습니다.`
+				: `${config.displayName}: ✅ ${round.groups.length}개 조에 확인 메시지를 보냈습니다.`,
+		);
+	}
+
+	return { log, unsent };
 }

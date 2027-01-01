@@ -1,0 +1,39 @@
+name: Coffee Chat Check-in
+
+on:
+  schedule:
+    # 매주 월요일 UTC 00:00 (KST 09:00). 다음 매칭을 1주 앞둔 역할에만 보낸다
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+    inputs:
+      role:
+        description: "확인 메시지를 보낼 역할 (비워두면 전체 실행)"
+        required: false
+        type: choice
+        options:
+          - ""
+          - coffee
+          - coffee-ui
+          - coffee-ai
+          - coffee-test
+
+jobs:
+  check-in:
+    runs-on: ubuntu-latest
+    permissions: {}
+
+    steps:
+      # 확인 메시지는 Worker가 보낸다. 여기서는 때맞춰 부르기만 한다.
+      # 보내지 못한 조가 있으면 이 실행이 실패로 끝난다. 다시 실행하면 그 조에만 보낸다
+      - name: Send check-ins
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          ROLE: ${{ inputs.role }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          status=$(curl --silent --show-error --max-time 300 \
+            --output response.json --write-out '%{http_code}' \
+            --request POST --header "Authorization: Bearer $DISCORD_BOT_TOKEN" \
+            "https://coffee.dalestudy.com/api/check-in?role=$ROLE&force=$FORCE")
+          jq -r '(.log // [])[], (.error // empty)' response.json || cat response.json
+          test "$status" = 200

@@ -7,6 +7,10 @@ import {
 	text,
 } from "drizzle-orm/sqlite-core";
 
+// 참여 결과: 했어요, 이번 주에 할게요, 사정이 있어 못 했어요, 그만할래요, 응답 없음
+export const ATTENDANCES = ["met", "later", "excused", "left", "none"] as const;
+export type Attendance = (typeof ATTENDANCES)[number];
+
 // 매칭 한 회차
 export const rounds = sqliteTable(
 	"rounds",
@@ -27,6 +31,7 @@ export const groups = sqliteTable(
 			.references(() => rounds.id, { onDelete: "cascade" }),
 		position: integer("position").notNull(), // 회차 안에서의 순서 (0부터)
 		threadId: text("thread_id"), // 조별 쓰레드 ID. 매칭 결과를 발표하지 못한 조는 null
+		checkInMessageId: text("check_in_message_id"), // 확인 메시지 ID. 보내지 않았으면 null
 	},
 	(t) => [primaryKey({ columns: [t.roundId, t.position] })],
 );
@@ -38,6 +43,7 @@ export const groupMembers = sqliteTable(
 		roundId: text("round_id").notNull(),
 		groupPosition: integer("group_position").notNull(),
 		userId: text("user_id").notNull(), // Discord 사용자 ID
+		attendance: text("attendance", { enum: ATTENDANCES }), // 참여 결과. 반응을 읽기 전이면 null
 	},
 	(t) => [
 		primaryKey({ columns: [t.roundId, t.groupPosition, t.userId] }),
