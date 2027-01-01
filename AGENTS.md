@@ -87,11 +87,9 @@ coffee/
 ├── drizzle/                ← D1 마이그레이션 (drizzle-kit 이 만든다)
 ├── data/                   ← 공유 데이터 + 타입
 │   ├── roles.json          ← 역할 설정
-│   ├── types.ts            ← 공유 타입 (RoleConfig 등)
-│   └── */history.json      ← D1로 옮기기 전의 매칭 이력 (더 이상 읽지 않는다)
+│   └── types.ts            ← 공유 타입 (RoleConfig 등)
 ├── scripts/
-│   ├── register-commands.ts
-│   └── import-history.ts   ← 지난 매칭 이력을 D1에 넣는 SQL 생성
+│   └── register-commands.ts
 ├── astro.config.mjs        ← Astro + @astrojs/cloudflare 설정
 ├── wrangler.jsonc           ← Cloudflare Worker 설정 (루트)
 ├── package.json             ← 단일 package.json
