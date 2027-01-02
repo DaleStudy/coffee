@@ -39,7 +39,7 @@ bun run dev
 # 사이트 빌드
 bun run build
 
-# 배포 (빌드 + wrangler deploy)
+# 배포 (빌드 + cf deploy)
 bun run deploy
 
 # 슬래시 명령어 등록
@@ -91,7 +91,7 @@ coffee/
 ├── scripts/
 │   └── register-commands.ts
 ├── astro.config.mjs        ← Astro + @astrojs/cloudflare 설정
-├── wrangler.jsonc           ← Cloudflare Worker 설정 (루트)
+├── cloudflare.config.ts     ← Cloudflare Worker 설정 (cf)
 ├── package.json             ← 단일 package.json
 └── tsconfig.json            ← Astro tsconfig
 ```
@@ -149,15 +149,15 @@ coffee/
 
 **Worker (Cloudflare)**:
 
-- `DISCORD_PUBLIC_KEY` - 서명 검증용 공개키 (wrangler.jsonc var)
-- `DISCORD_APPLICATION_ID` - Discord 앱 ID (wrangler.jsonc var)
-- `DISCORD_SERVER_ID` - 서버 ID (wrangler.jsonc var)
+- `DISCORD_PUBLIC_KEY` - 서명 검증용 공개키 (cloudflare.config.ts)
+- `DISCORD_APPLICATION_ID` - Discord 앱 ID (cloudflare.config.ts)
+- `DISCORD_SERVER_ID` - 서버 ID (cloudflare.config.ts)
 - `DISCORD_BOT_TOKEN` - Bot 토큰 (GitHub secret, 배포 시 Worker secret으로 주입)
-- `DB` - 매칭 기록을 담는 D1 데이터베이스 `coffee` (wrangler.jsonc 바인딩)
+- `DB` - 매칭 기록을 담는 D1 데이터베이스 `coffee` (cloudflare.config.ts 바인딩)
 
 ### 배포
 
-- **웹사이트 + Worker**: GitHub Actions (`deploy.yml`, main push 시 배포). PR 미리보기는 `preview.yml`이 Workers Previews로 띄우고 PR이 닫히면 지운다 (설정은 `wrangler.jsonc`의 `previews`)
+- **웹사이트 + Worker**: GitHub Actions (`deploy.yml`, main push 시 배포). PR 미리보기는 `preview.yml`이 Workers Previews로 `pr-<번호>.coffee.dalestudy.com`에 띄운다. 미리보기에는 봇 토큰과 D1을 붙이지 않는다 (`cloudflare.config.ts`의 `ctx.isPreview`)
 - **매칭 실행**: GitHub Actions (`match.yml`, 매주 월요일 cron)가 Worker의 `/api/match`를 부른다
 - **리마인드 실행**: GitHub Actions (`remind.yml`, 매주 목요일 cron)가 Worker의 `/api/remind`를 부른다
 - **확인 메시지 실행**: GitHub Actions (`check-in.yml`, 매주 월요일 cron)가 Worker의 `/api/check-in`을 부른다
@@ -171,7 +171,7 @@ Discord Interactions Endpoint: `https://coffee.dalestudy.com/api/discord`
 
 ```bash
 # Cloudflare 로그인 (계정 전환 시)
-bunx wrangler login
+bunx cf auth login
 
 # 빌드 + 배포
 bun run deploy
@@ -185,7 +185,7 @@ bun run register-commands
 1. **Cloudflare 로그인**
 
    ```bash
-   bunx wrangler login
+   bunx cf auth login
    ```
 
 2. **workers.dev 서브도메인 등록** (신규 계정인 경우)
@@ -209,20 +209,14 @@ bun run register-commands
 3. **D1 데이터베이스 만들기**
 
    ```bash
-   bunx wrangler d1 create coffee   # 출력된 database_id 를 wrangler.jsonc 에 넣는다
+   bunx cf d1 create --name coffee   # 출력된 ID를 cloudflare.config.ts 와 package.json 의 db:migrate 스크립트에 넣는다
    bun run db:migrate:remote
    ```
 
-4. **배포**
+4. **배포** (`.dev.vars`의 봇 토큰을 Worker secret으로 넣는다)
 
    ```bash
-   bun run deploy
-   ```
-
-4. **Bot 토큰 등록**
-
-   ```bash
-   bunx wrangler secret put DISCORD_BOT_TOKEN
+   bun run deploy --secrets-file .dev.vars
    ```
 
 5. **슬래시 명령어 등록**
@@ -237,8 +231,8 @@ bun run register-commands
 
 ### 참고사항
 
-- `wrangler.jsonc`의 `vars`에는 공개 가능한 값만 포함 (`DISCORD_PUBLIC_KEY`, `DISCORD_APPLICATION_ID`, `DISCORD_SERVER_ID`)
-- `DISCORD_BOT_TOKEN`은 GitHub secret으로 관리하고 배포할 때 Worker secret으로 넣는다. `wrangler secret put`으로 따로 바꾸지 않는다
+- `cloudflare.config.ts`의 `bindings.text()`에는 공개 가능한 값만 포함 (`DISCORD_PUBLIC_KEY`, `DISCORD_APPLICATION_ID`, `DISCORD_SERVER_ID`)
+- `DISCORD_BOT_TOKEN`은 GitHub secret으로 관리하고 배포할 때 Worker secret으로 넣는다. `cf workers secrets`나 대시보드로 따로 바꾸지 않는다
 - Cloudflare 계정의 이메일 인증이 완료되어야 Worker 배포 가능
 
 ## Code Style

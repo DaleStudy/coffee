@@ -11,25 +11,26 @@
 		"test": "bun test",
 		"lint": "biome check .",
 		"format": "biome format --write .",
-		"typecheck": "wrangler types && astro check && tsc --project match/tsconfig.json --noEmit",
-		"deploy": "bun run build && wrangler deploy",
+		"typecheck": "cf workers types && astro check && tsc --project match/tsconfig.json --noEmit",
+		"deploy": "cf deploy",
 		"register-commands": "bun run scripts/register-commands.ts",
 		"db:generate": "drizzle-kit generate",
-		"db:migrate:local": "wrangler d1 migrations apply coffee --local",
-		"db:migrate:remote": "wrangler d1 migrations apply coffee --remote"
+		"db:migrate:local": "cf d1 migrations apply 8b6a5777-d3c1-439f-bcef-5f18a96a04c1 --dir drizzle --local",
+		"db:migrate:remote": "cf d1 migrations apply 8b6a5777-d3c1-439f-bcef-5f18a96a04c1 --dir drizzle"
 	},
 	"dependencies": {
-		"@astrojs/cloudflare": "^14.3.4",
-		"astro": "^7.3.8",
+		"@astrojs/cloudflare": "^15.0.1",
+		"astro": "^7.5.1",
 		"discord-api-types": "^0.38.56",
 		"drizzle-orm": "^0.45.4"
 	},
 	"devDependencies": {
-		"@astrojs/check": "^0.9.10",
+		"@astrojs/check": "^0.9.12",
 		"@biomejs/biome": "^2.5.15",
+		"@cloudflare/vite-plugin": "^2.0.0",
 		"@types/bun": "^1.4.2",
+		"cf": "^1.4.0",
 		"drizzle-kit": "^0.31.11",
-		"typescript": "^6",
-		"wrangler": "^4.149.0"
+		"typescript": "^6"
 	}
 }
