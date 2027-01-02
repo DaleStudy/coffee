@@ -1,14 +1,11 @@
+import config from "../cloudflare.config.ts";
 import { COFFEE_COMMAND } from "../src/lib/discord/commands.ts";
 
-const wranglerText = await Bun.file(
-	new URL("../wrangler.jsonc", import.meta.url),
-).text();
-const wranglerConfig = JSON.parse(wranglerText.replace(/\/\/.*$/gm, ""));
+const { env } = config({ isPreview: false, mode: undefined }).worker;
 const devVars = await Bun.file(new URL("../.dev.vars", import.meta.url)).text();
 
 const APPLICATION_ID =
-	process.env.DISCORD_APPLICATION_ID ??
-	wranglerConfig.vars?.DISCORD_APPLICATION_ID;
+	process.env.DISCORD_APPLICATION_ID ?? env.DISCORD_APPLICATION_ID.value;
 
 const BOT_TOKEN =
 	process.env.DISCORD_BOT_TOKEN ??
@@ -16,7 +13,7 @@ const BOT_TOKEN =
 
 if (!APPLICATION_ID || !BOT_TOKEN) {
 	console.error(
-		"DISCORD_APPLICATION_ID와 DISCORD_BOT_TOKEN을 찾을 수 없습니다.\nwrangler.jsonc, .dev.vars, 또는 환경변수로 설정해주세요.",
+		"DISCORD_APPLICATION_ID와 DISCORD_BOT_TOKEN을 찾을 수 없습니다.\ncloudflare.config.ts, .dev.vars, 또는 환경변수로 설정해주세요.",
 	);
 	process.exit(1);
 }

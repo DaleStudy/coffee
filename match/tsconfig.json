@@ -11,5 +11,5 @@
 		"resolveJsonModule": true,
 		"allowImportingTsExtensions": true
 	},
-	"include": ["./**/*", "../worker-configuration.d.ts"]
+	"include": ["./**/*", "../.cloudflare/types"]
 }

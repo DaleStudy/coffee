@@ -39,17 +39,17 @@ bun install
 
 ### Worker (Cloudflare)
 
-| 환경변수                 | 설명                               | 설정 위치         |
-| ------------------------ | ---------------------------------- | ----------------- |
-| `DISCORD_PUBLIC_KEY`     | Discord 요청 서명 검증용 공개키    | `wrangler.jsonc`  |
-| `DISCORD_APPLICATION_ID` | Discord 앱 ID (슬래시 명령어 등록) | `wrangler.jsonc`  |
-| `DISCORD_SERVER_ID`      | Discord 서버 ID                    | `wrangler.jsonc`  |
-| `DISCORD_BOT_TOKEN`      | Discord Bot 토큰                   | `wrangler secret` |
-| `DB`                     | 매칭 기록을 담는 D1 `coffee`       | `wrangler.jsonc`  |
+| 환경변수                 | 설명                               | 설정 위치                        |
+| ------------------------ | ---------------------------------- | -------------------------------- |
+| `DISCORD_PUBLIC_KEY`     | Discord 요청 서명 검증용 공개키    | `cloudflare.config.ts`           |
+| `DISCORD_APPLICATION_ID` | Discord 앱 ID (슬래시 명령어 등록) | `cloudflare.config.ts`           |
+| `DISCORD_SERVER_ID`      | Discord 서버 ID                    | `cloudflare.config.ts`           |
+| `DISCORD_BOT_TOKEN`      | Discord Bot 토큰                   | GitHub secret (배포할 때 넣는다) |
+| `DB`                     | 매칭 기록을 담는 D1 `coffee`       | `cloudflare.config.ts`           |
 
 > 매칭 결과를 발표할 채널 ID와 참여자 Role ID는 `data/roles.json`에서 관리합니다.
 
-> 매칭 기록은 D1 데이터베이스에 저장합니다. 처음 세팅할 때 `bunx wrangler d1 create coffee`로 만들고, 출력된 `database_id`를 `wrangler.jsonc`에 넣은 뒤 `bun run db:migrate:remote`를 실행합니다.
+> 매칭 기록은 D1 데이터베이스에 저장합니다. 처음 세팅할 때 `bunx cf d1 create --name coffee`로 만들고, 출력된 ID를 `cloudflare.config.ts`와 `package.json`의 `db:migrate:*` 스크립트에 넣은 뒤 `bun run db:migrate:remote`를 실행합니다.
 
 ### GitHub Actions 설정
 
@@ -74,7 +74,7 @@ Discord Developer Portal에서 토큰을 재발급하면 아래 **3곳 모두** 
 | 위치                         | 업데이트 방법                                             |
 | ---------------------------- | --------------------------------------------------------- |
 | **GitHub Actions Secret**    | `gh secret set DISCORD_BOT_TOKEN`                         |
-| **Cloudflare Worker Secret** | `bunx wrangler secret put DISCORD_BOT_TOKEN`              |
+| **Cloudflare Worker Secret** | 배포 워크플로 다시 실행 (`gh workflow run deploy.yml`)    |
 | **로컬 개발 환경**           | `.dev.vars` 파일의 `DISCORD_BOT_TOKEN=` 값 수정           |
 
 ### Bot 권한 설정
@@ -314,7 +314,7 @@ bun run dev
 # 사이트 빌드
 bun run build
 
-# 배포 (빌드 + wrangler deploy)
+# 배포 (빌드 + cf deploy)
 bun run deploy
 
 # 슬래시 명령어 등록
@@ -340,15 +340,12 @@ bun run register-commands
 bun install
 
 # 2. Cloudflare 로그인
-bunx wrangler login
+bunx cf auth login
 
-# 3. 빌드 + 배포
-bun run deploy
+# 3. 빌드 + 배포 (.dev.vars 의 봇 토큰을 Worker secret으로 넣는다)
+bun run deploy --secrets-file .dev.vars
 
-# 4. Bot 토큰 등록 (프롬프트에 토큰 입력)
-bunx wrangler secret put DISCORD_BOT_TOKEN
-
-# 5. 슬래시 명령어 등록
+# 4. 슬래시 명령어 등록
 bun run register-commands
 ```
 

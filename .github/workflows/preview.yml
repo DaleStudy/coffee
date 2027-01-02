@@ -22,17 +22,23 @@ jobs:
       url: ${{ steps.preview.outputs.preview-url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: oven-sh/setup-bun@v2
 
       - run: bun install --frozen-lockfile
 
+      # Vite 플러그인이 미리보기용 Build Output을 만든다
       - run: bun run build
+        env:
+          CLOUDFLARE_PREVIEW_BUILD: "true"
 
       - name: Deploy preview
         id: preview
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          packageManager: bun
-          command: preview --name pr-${{ github.event.pull_request.number }} --ignore-base-config
+        run: |
+          bunx cf previews deploy --prebuilt --preview-name "pr-$PR_NUMBER" > "$RUNNER_TEMP/preview.json"
+          echo "preview-url=$(jq -r '.preview_urls[0]' "$RUNNER_TEMP/preview.json")" >> "$GITHUB_OUTPUT"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

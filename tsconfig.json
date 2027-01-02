@@ -3,5 +3,6 @@
 	"compilerOptions": {
 		"resolveJsonModule": true,
 		"types": ["bun"]
-	}
+	},
+	"include": [".astro/types.d.ts", ".cloudflare/types", "**/*"]
 }
